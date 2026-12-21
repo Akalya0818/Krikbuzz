@@ -1,0 +1,82 @@
+# Krikbuzz Live — API Contract
+
+> Non-negotiable mandatory paths and required response fields must never be renamed or broken. Additional fields may be added compatibly.
+
+## 1. Health
+- `GET /api/health` → `200 OK`
+```json
+{ "status": "ok" }
+```
+
+## 2. Authentication
+- `POST /api/auth/signup`
+```json
+{ "email": "fan@example.com", "password": "example-password", "name": "Cricket Fan" }
+```
+- `POST /api/auth/login`
+```json
+{ "email": "fan@example.com", "password": "example-password" }
+```
+- Both return `200`/`201`:
+```json
+{ "token": "<jwt>", "user": { "id": "...", "email": "...", "name": "...", "role": "fan" } }
+```
+- Protected endpoints require header: `Authorization: Bearer <token>`.
+
+## 3. Matches & Replay
+- `GET /api/matches` — Lists available matches (always includes `demo`), live status, active `cycle`, scoreboard summary.
+- `GET /api/matches/:id/balls?since=<seq>` → `200 OK`
+```json
+{ "balls": [ { "seq": 1, "...": "..." } ] }
+```
+Returns **every** ball with `seq > since` in strictly ascending `seq` order. Historical balls are never purged.
+
+## 4. WebSocket
+- Endpoint: `/ws?matchId=<id>&since=<seq>`
+- Mandatory ball event shape:
+```json
+{ "type": "ball", "seq": 1 }
+```
+- Extended superset fields permitted (e.g., `matchId`, `cycle`, `innings`, `over`, `ballInOver`, `data`).
+- Separate AI commentary update event:
+```json
+{ "type": "commentary", "seq": 1, "source": "ai", "text": "..." }
+```
+(`source` is strictly `"template"` for pending placeholder or `"ai"` for validated LLM output.)
+- Additional event types: `chat`, `leaderboard`, `prediction_settled`, `innings_summary`, `ping`.
+- **Delivery guarantee:** At-least-once recovery + sequence-based deduplication (`effectively-once` ordered client processing).
+
+## 5. Predictions & Leaderboard
+- `POST /api/matches/:id/predictions` (Auth required)
+```json
+{ "innings": 1, "over": 3, "bucket": "6-10", "cycle": 1 }
+```
+  - Required fields: `innings` (`1` or `2`), `over` (1-indexed `>= 1`), `bucket` (`"0-5"` | `"6-10"` | `"11+"`).
+  - **Optional field:** `cycle` (integer). The first-party frontend **must always send `cycle`** to eliminate rollover ambiguity.
+  - **Legacy client ambiguity (when `cycle` is omitted):** The backend maps `{ innings, over }` to whichever `match_cycle` is active when the transaction lock is acquired. If a cycle rolls over between when the client rendered the UI and when the request commits, the prediction may bind to the new cycle unless rejected by over/innings lock rules.
+  - Responses: `201 Created` on success; `409 Conflict` for duplicate prediction, stale `cycle`, completed innings, or already-started over (including illegal first delivery); `422` for invalid bucket/input.
+- `GET /api/matches/:id/leaderboard` — Returns ranked users with cumulative points across cycles (plus optional cycle breakdown). Tie-break: `total_points DESC, exact_hits DESC, last_settled_at ASC NULLS LAST, user_id ASC`.
+
+## 6. Fan Chat
+- `POST /api/matches/:id/chat` (Auth required)
+```json
+{ "text": "What a beautiful shot!" }
+```
+  - Rate limit: **5 messages / 10 seconds** per fan per match → **HTTP `429`**.
+  - Abusive content (AI moderation) → **HTTP `422`**.
+  - Moderation unavailable → fail closed (**HTTP `503`**); never broadcast unmoderated text.
+
+## 7. Ask the Match
+- `POST /api/matches/:id/ask`
+```json
+{ "question": "Who is the top scorer?" }
+```
+- Response:
+```json
+{ "answer": "..." }
+```
+  - Grounded strictly in typed read-only retrieval tools + evidence packet + output validation. Refuses unsupported/unrelated/injected queries safely.
+
+## 8. Administrator
+- `POST /api/matches/:id/simulate` (Admin JWT required; `401` unauthenticated, `403` non-admin)
+  - Calls the exact same transactional `advance_match_delivery` service used by the background simulator.

@@ -1,0 +1,55 @@
+# Krikbuzz Live — Progress Tracker
+
+**Competition:** India AI Open 2026 (Full Stack Developer – Build)  
+**Target Window:** Dec 21–26, 2026  
+**Last Updated:** 2026-12-21  
+
+## Status Lifecycle
+`NOT_STARTED` → `PLANNED` → `AWAITING_APPROVAL` → `IN_PROGRESS` → `TESTING` → `AWAITING_REVIEW` → `APPROVED` | `BLOCKED`
+
+## Module Roadmap & Status
+
+### Mandatory Core (M00–M21)
+
+| Module | Title | Target Date | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| M00 | Preflight, feasibility & architecture | Dec 21 | `AWAITING_REVIEW` | pending | Documentation baseline & fresh Git init |
+| M01 | Repository, frontend/backend foundation, Docker & CI | Dec 21 | `NOT_STARTED` | — | Next up after `GREEN SIGNAL MODULE 01` |
+| M02 | PostgreSQL schema, constraints & Alembic migrations | Dec 21 | `NOT_STARTED` | — | Full normalized schema + `ws_outbox` |
+| M03 | Authentication & server-side roles | Dec 21 | `NOT_STARTED` | — | JWT Bearer, Argon2, env admin bootstrap |
+| M04 | Deterministic cricket scoring engine | Dec 21 | `NOT_STARTED` | — | Pure Python rules, zero LLM math |
+| M05 | Always-live `demo` simulator & restart recovery | Dec 21 | `NOT_STARTED` | — | 2.5s cadence, advisory lock, continuous loop |
+| M06 | Match APIs & persistent sequence replay | Dec 21 | `NOT_STARTED` | — | `GET /api/matches`, `balls?since=<seq>` |
+| M07 | WebSocket hub, replay & race-free reconnection | Dec 22 | `NOT_STARTED` | — | Outbox + HWM + chunked replay + single writer |
+| *Early Deploy* | *Public HTTPS/WSS/DB/sim/reconnect feasibility check* | *Dec 22* | `NOT_STARTED` | — | *Immediately after M07; finalize hosting* |
+| M08 | Predictions & leaderboard | Dec 22 | `NOT_STARTED` | — | Optional `cycle`, row locks, idempotent 10/3/0 |
+| M09 | Persistent chat & rate limiting | Dec 22 | `NOT_STARTED` | — | 5 msg / 10s (HTTP 429), XSS-safe storage |
+| M10 | LLM abstraction & AI moderation | Dec 22 | `NOT_STARTED` | — | Finalize AI provider; HTTP 422 / fail-closed |
+| M11 | Asynchronous AI commentary | Dec 22 | `NOT_STARTED` | — | 6-ball / 15s micro-batch, `template` vs `ai` |
+| M12 | Grounded Ask the Match | Dec 22 | `NOT_STARTED` | — | Typed tools, evidence packet, validator |
+| M13 | AI innings summary | Dec 23 | `NOT_STARTED` | — | Exactly 3 factual highlights, 1 per innings |
+| M14 | Original design system & responsive app shell | Dec 23 | `NOT_STARTED` | — | Navy/charcoal + emerald, mobile-first |
+| M15 | Live scoreboard, scorecard & ball timeline | Dec 23 | `NOT_STARTED` | — | Real backend data only |
+| M16 | Prediction, leaderboard & chat interfaces | Dec 23 | `NOT_STARTED` | — | Always sends `cycle` on predictions |
+| M17 | AI commentary, Q&A & summary interfaces | Dec 23 | `NOT_STARTED` | — | Distinct AI vs template badges |
+| M18 | Accessibility, loading, error & connection states | Dec 23 | `NOT_STARTED` | — | Skeletons, offline/reconnecting, a11y |
+| M19 | Contract tests, integration & Playwright E2E | Dec 24 | `NOT_STARTED` | — | Full suite against local stack |
+| M20 | Production deployment & observability | Dec 24 | `NOT_STARTED` | — | Always-on HTTPS/WSS + persistent PG 16 |
+| M21 | 50-client load testing & reconnect validation | Dec 24 | `NOT_STARTED` | — | P50/P95/P99/max < 1s, 0 missing/dupes |
+
+### Optional Bonus & Finalization (M22–M27)
+
+| Module | Title | Target Date | Status | Commit | Notes |
+|---|---|---|---|---|---|
+| M22 | Redis multi-instance WebSocket scaling *(bonus)* | Dec 25 | `NOT_STARTED` | — | Only after M00–M21 pass |
+| M23 | PWA & offline scorecard *(bonus)* | Dec 25 | `NOT_STARTED` | — | Clearly marks cached vs live |
+| M24 | Wicket push notifications *(bonus)* | Dec 25 | `NOT_STARTED` | — | Explicit user permission |
+| M25 | Voice Ask the Match *(bonus)* | Dec 25 | `NOT_STARTED` | — | Text fallback required |
+| M26 | Final security audit, docs & submission prep | Dec 25 | `NOT_STARTED` | — | Public contract verification |
+| M27 | Technical walkthrough preparation | Dec 26 | `NOT_STARTED` | — | 20-minute AI walkthrough defense |
+
+## Key Milestone Checkpoints
+- **Local First:** Build & verify M00–M07 locally via Docker Compose PostgreSQL 16.
+- **Hosting Finalization:** No later than **M07** (early HTTPS/WSS deployment check on Dec 22).
+- **AI Provider Finalization:** During **M10** (benchmark structured output, token usage, reasoning overhead).
+- **Paid Services Gate:** Zero paid resources provisioned without explicit user approval.

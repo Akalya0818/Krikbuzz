@@ -1,0 +1,41 @@
+# Krikbuzz Live — Requirements Traceability Matrix
+
+Status values: `NOT_STARTED` | `IN_PROGRESS` | `PASS` | `FAIL` | `BLOCKED` | `DEFERRED_BONUS`
+
+## Mandatory Competition Requirements
+
+| Req ID | Requirement | Module | Source Files | Automated Test | Local Verification | Public Verification | Status |
+|---|---|---|---|---|---|---|---|
+| `REQ-HEALTH` | `GET /api/health` returns `{"status":"ok"}` | M01, M06 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-AUTH-SIGNUP` | `POST /api/auth/signup` creates user, unique normalized email, Argon2 hash, returns `{token, user}` | M03 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-AUTH-LOGIN` | `POST /api/auth/login` verifies credentials, returns `{token, user}` | M03 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-AUTH-RBAC` | Bearer JWT auth + DB-backed role checks; admin-only `POST /api/matches/:id/simulate` | M03, M05 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-CRICKET-RULES` | Deterministic runs, wickets, legal balls, wides, no-balls, byes/leg-byes, overs (`4.2`), strike rotation, totals, RR | M04 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-CRICKET-TX` | Transactional scoreboard/delivery writes; no division by zero; no LLM math | M04, M05 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-SIM-LIVE` | Always-live `demo` match, 2.5s cadence (<=3s incl. transitions), loops continuously, monotonic `seq` | M05 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-SIM-RECOVER` | Restart recovery, single authoritative simulator (advisory lock), no conflict with `/simulate` | M05 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-MATCH-API` | `GET /api/matches` and `GET /api/matches/:id/balls?since=<seq>` ascending `{balls: []}` | M06 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-WS-ENDPOINT` | `/ws?matchId=<id>&since=<seq>` emits `{type:"ball", seq:<int>, ...}` | M07 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-WS-RECOVERY` | HWM chunked replay + live buffer + outbox ascending retry + client dedup/gap fill | M07 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-WS-SCALE` | >=50 simultaneous clients, **every** ball <1s max latency, 0 missing, 0 dupes, slow-client isolation | M07, M21 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-PRED-SUBMIT` | `POST /api/matches/:id/predictions` (`0-5`/`6-10`/`11+`, optional `cycle`), lock on 1st ball incl. illegal, unique | M08 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-PRED-SETTLE` | Idempotent settlement (10/3/0), incomplete over voided, real-time `GET /api/matches/:id/leaderboard` | M08 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-CHAT-CORE` | `POST /api/matches/:id/chat`, persistent match chat, WS broadcast, XSS-safe rendering | M09 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-CHAT-LIMIT` | Rate limit 5 msg / 10s per fan per match (HTTP 429) | M09 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-CHAT-MOD` | AI moderation before publish; HTTP 422 on abuse; fail-closed on outage | M10 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-AI-COMM` | Grounded 1-line AI commentary for every ball (6-ball/15s batch), non-blocking, distinct `template` vs `ai` | M11 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-AI-ASK` | `POST /api/matches/:id/ask` -> `{answer}`, typed tools, evidence packet, validator, injection defense | M12 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-AI-SUMMARY` | 1 innings summary per innings, exactly 3 factual highlights, non-blocking | M13 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-UI-CORE` | Original mobile-first UI: auth, scoreboard, over viz, timeline, scorecard, predictions, leaderboard, chat, AI | M14–M17 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-UI-A11Y` | Skeletons, empty/error/reconnecting/offline states, keyboard/SR/contrast/reduced-motion | M18 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-QA-E2E` | Contract, integration & Playwright E2E tests passing | M19 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-DEPLOY` | Always-on public HTTPS + WSS + persistent PG 16 (no ball deletion) + early M07 check | M07, M20 | TBD | TBD | — | — | `NOT_STARTED` |
+
+## Optional Bonus Features (Strictly After Mandatory Core Passes)
+
+| Req ID | Feature | Module | Status |
+|---|---|---|---|
+| `BONUS-REDIS` | Redis two-instance WebSocket scaling + single simulator leader | M22 | `DEFERRED_BONUS` |
+| `BONUS-PWA` | PWA with offline scorecard clearly labeled cached/last-synced | M23 | `DEFERRED_BONUS` |
+| `BONUS-PUSH` | Wicket push notifications with explicit permission | M24 | `DEFERRED_BONUS` |
+| `BONUS-VOICE` | Voice Ask the Match with text fallback | M25 | `DEFERRED_BONUS` |

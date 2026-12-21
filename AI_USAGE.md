@@ -1,0 +1,17 @@
+# Krikbuzz Live — AI Usage Log
+
+Honest log of where AI assistance is used during development, how outputs are verified, and which decisions the developer explicitly approved.
+
+## Module 00 — Preflight, Feasibility & Architecture (2026-12-21)
+
+- **AI Assistance Used:**
+  - Read-only workspace & tooling inspection script generation (PowerShell).
+  - Web research summarizing 2026 published hosting tiers (Fly.io, Render, Railway, Oracle Cloud) and LLM API rate limits/pricing (Google Gemini AI Studio, Groq).
+  - Cost/throughput math modeling, Mermaid architecture diagram drafting, and baseline documentation authoring.
+- **Verification Performed:**
+  - Local tool versions verified directly via PowerShell execution (`git 2.54.0`, `python 3.13.9` / `3.14.2`, `node v24.14.1`, `docker 29.8.2`, Docker daemon stopped, 7.68 GB RAM, 293.01 GB free disk).
+  - Initial 3.0s simulator math was caught in review and **corrected to 2.5s cadence** (`34,560 deliveries/day`, `1,451,520 deliveries/42d`, `5,760 6-ball batches/day`).
+  - Storage check caught that 500 MB free DB tiers cannot retain 42 days of intact ball history (~2.18 GB) without violating replay guarantees.
+  - All pricing/limit estimates are documented as estimates requiring live account-console verification prior to M07 hosting lock and M10 LLM lock.
+- **User-Approved Decisions:**
+  - Python 3.13 isolated venv, PostgreSQL 16 via Docker Compose, React/TS + FastAPI stack, env-based admin bootstrap, Redis deferred until mandatory core passes, free-first with no unapproved paid services, local-first development, strict `GREEN SIGNAL MODULE XX` workflow.

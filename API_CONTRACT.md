@@ -82,5 +82,10 @@ Returns **every** ball with `seq > since` in strictly ascending `seq` order. His
   - Grounded strictly in typed read-only retrieval tools + evidence packet + output validation. Refuses unsupported/unrelated/injected queries safely.
 
 ## 8. Administrator
-- `POST /api/matches/:id/simulate` (Admin JWT required; `401` unauthenticated, `403` non-admin)
-  - Calls the exact same transactional `advance_match_delivery` service used by the background simulator.
+- `POST /api/matches/:id/simulate` (Admin JWT required)
+  - `401` unauthenticated/invalid token (`WWW-Authenticate: Bearer`)
+  - `403` authenticated non-admin (`fan`)
+  - `404` unknown match ID
+  - `200` returns the committed deterministic ball event (`{"type": "ball", "v": 1, "seq": <int>, ...}`)
+  - Ignores/does not accept arbitrary ball outcomes from public callers; shares the exact same `SELECT ... FOR UPDATE` transactional `advance_match_delivery` service used by the background simulator.
+  - Internal unexpected errors return generic HTTP `500` without exposing DB/stack details.

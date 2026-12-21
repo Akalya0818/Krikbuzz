@@ -2,6 +2,14 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.5.0] — 2026-12-21 (Module 05)
+### Added
+- Concurrency-safe idempotent seeding (`match_seed.py`) with original fictional teams (`Deccan Strikers` vs `Coastal Falcons`, 11 players each), 6-over default `"demo"` match, and `next_seq=1` ("next sequence to allocate").
+- Single authoritative transactional delivery service (`match_service.py`) sharing `SELECT ... FOR UPDATE` row locks, bounded active-innings reconstruction (`O(balls in active innings)`), rollback-safe RNG state, over summaries, factual `template` commentary placeholder, innings/cycle transitions (win/loss/tie), and atomic `ws_outbox` writes.
+- Single-leader background simulator (`simulator.py`) holding fixed 64-bit PostgreSQL session advisory lock (`202612210005`) on a dedicated connection with monotonic 2.5s scheduling and bounded retry backoff.
+- Admin-only `POST /api/matches/{id}/simulate` endpoint (`401`/`403`/`404`/`200`).
+- Live PostgreSQL 16 simulator test suite (`test_simulator.py`).
+
 ## [0.4.0] — 2026-12-21 (Module 04)
 ### Added
 - Pure, deeply immutable cricket scoring engine (`app/cricket/rules.py`) covering the documented rules subset (zero FastAPI/SQLAlchemy/LLM imports).

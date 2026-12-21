@@ -17,8 +17,8 @@
 | M01 | Repository, frontend/backend foundation, Docker & CI | Dec 21 | `APPROVED` | `8cb1d52` | Live PG 16.16 healthy, all checks passed |
 | M02 | PostgreSQL schema, constraints & Alembic migrations | Dec 21 | `APPROVED` | `37ad979` | 15 tables, round-trip & 11/11 pytest verified |
 | M03 | Authentication & server-side roles | Dec 21 | `APPROVED` | `046dc93` | Argon2id, HS256 JWT, DB RBAC, live smoke tests passed |
-| M04 | Deterministic cricket scoring engine | Dec 21 | `AWAITING_REVIEW` | pending | Pure immutable engine, JSON RNG, 27/27 pytest, ruff clean |
-| M05 | Always-live `demo` simulator & restart recovery | Dec 21 | `NOT_STARTED` | — | 2.5s cadence, advisory lock, continuous loop |
+| M04 | Deterministic cricket scoring engine | Dec 21 | `APPROVED` | `4736f00` | Pure immutable engine, JSON RNG, 27/27 pytest |
+| M05 | Always-live `demo` simulator & restart recovery | Dec 21 | `AWAITING_REVIEW` | pending | 6-over demo, advisory lock, 2.5s cadence, `/simulate` |
 | M06 | Match APIs & persistent sequence replay | Dec 21 | `NOT_STARTED` | — | `GET /api/matches`, `balls?since=<seq>` |
 | M07 | WebSocket hub, replay & race-free reconnection | Dec 22 | `NOT_STARTED` | — | Outbox + HWM + chunked replay + single writer |
 | *Early Deploy* | *Public HTTPS/WSS/DB/sim/reconnect feasibility check* | *Dec 22* | `NOT_STARTED` | — | *Immediately after M07; finalize hosting* |

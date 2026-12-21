@@ -1,6 +1,6 @@
 # Module 04 — Deterministic Cricket Scoring Engine
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED`  
 **Target Date:** Dec 21, 2026  
 
 ## 1. Objective
@@ -34,6 +34,6 @@ Implement a pure, deeply immutable, side-effect-free Python cricket scoring engi
 - **`ruff check app tests alembic/env.py`:** `All checks passed!`
 - **`pytest tests/test_cricket_engine.py -v`:** **`10 passed in 0.24s`** (incl. AST purity test, deep immutability, all extras rules, 6th-ball double swap, caught modern rule, run-out non-credit, all-out, target chase, invalid events, JSON RNG round-trip, and **600-delivery multi-innings invariant test**).
 - **`pytest -v` (full live PG 16 suite):** **`27 passed, 0 skipped, 1 Starlette deprecation warning` in `6.13s`**.
-- **Deterministic repeat run (`seed=20261221`):**
-  - Run 1: `(157, 3, '20.0', 123, 'overs_complete', 7.85)`
-  - Run 2: `(157, 3, '20.0', 123, 'overs_complete', 7.85)` — **IDENTICAL**
+- **Deterministic repeat run (`seed=20261221`, 20-over innings 1):**
+  - Run 1: `(total_runs=157, wickets=3, formatted_overs='20.0', delivery_index=123 [120 legal + 3 illegal extras], completion_reason='overs_complete', run_rate=7.85)`
+  - Run 2: `(total_runs=157, wickets=3, formatted_overs='20.0', delivery_index=123 [120 legal + 3 illegal extras], completion_reason='overs_complete', run_rate=7.85)` — **IDENTICAL**

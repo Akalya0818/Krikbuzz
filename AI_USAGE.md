@@ -53,3 +53,12 @@ Honest log of where AI assistance is used during development, how outputs are ve
 - **Verification Performed:**
   - Caught & fixed a test-only mid-over bowler swap in `test_wickets_caught_modern_rule_run_out_and_all_out` (engine validation worked as intended) and wrapped two long comments for Ruff `E501`.
   - Verified 10/10 cricket tests (incl. AST purity check, JSON RNG round-trip, 600-delivery multi-innings invariants), 27/27 full backend pytest suite, and identical repeat runs on `seed=20261221`.
+
+## Module 05 — Always-Live Demo Simulator & Restart Recovery (2026-12-21)
+
+- **AI Assistance Used:**
+  - Authored `match_seed.py`, `match_service.py`, `simulator.py`, `api/matches.py`, and `tests/test_simulator.py`.
+- **Verification Performed:**
+  - Clarified M04 verification tuple (`delivery_index=123` = 120 legal + 3 illegal extras).
+  - Caught & fixed `test_all_out_and_target_chase_explicit` using a 2-over match instead of 1-over so 10 wickets occur before `overs_complete`.
+  - Verified live Docker rebuild with `SIMULATOR_ENABLED=true`, live admin RBAC smoke tests, and measured actual committed inter-delivery intervals.

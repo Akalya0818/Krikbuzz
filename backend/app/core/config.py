@@ -27,6 +27,9 @@ class Settings(BaseSettings):
         default="postgresql+psycopg://krikbuzz:change-me-local-only@localhost:5432/krikbuzz"
     )
     db_check_on_startup: bool = True
+    # Pool sized to accommodate API requests + dedicated simulator advisory-lock connection.
+    db_pool_size: int = Field(default=8, ge=4, le=50)
+    db_max_overflow: int = Field(default=8, ge=0, le=50)
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     ws_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
@@ -41,6 +44,16 @@ class Settings(BaseSettings):
     # Optional env-based admin bootstrap (must supply BOTH or NEITHER)
     admin_email: str | None = None
     admin_password: str | None = None
+
+    # Always-live demo match simulator (enabled in deployed/demo configs; off in unit tests)
+    simulator_enabled: bool = False
+    simulator_interval_seconds: float = Field(default=2.5, ge=0.05, le=10.0)
+    simulator_leader_retry_seconds: float = Field(default=5.0, ge=0.1, le=60.0)
+    # Fixed 64-bit PostgreSQL session advisory-lock keys (avoids hashtext collisions).
+    simulator_advisory_lock_key: int = 202612210005
+    demo_match_id: str = "demo"
+    demo_overs_per_innings: int = Field(default=6, ge=1, le=50)
+    demo_seed: int = 20261221
 
     @field_validator("cors_origins", "ws_allowed_origins")
     @classmethod

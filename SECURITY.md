@@ -26,6 +26,7 @@
 - Normalizes admin email; creates idempotently; **never** silently promotes an existing fan account; **never** overwrites an existing admin's password; **never** logs passwords or hashes.
 
 ## 5. Planned Controls (Upcoming Modules)
+- **M05:** `POST /api/matches/{id}/simulate` requires DB-backed `admin` role (`401`/`403`/`404`/`200`), rejects arbitrary public ball outcomes, serializes via `SELECT ... FOR UPDATE`, and returns generic `500` on unexpected DB errors without leaking internals.
 - **M07:** WebSocket `Origin` allow-list validation, bounded per-client queues, slow-client isolation.
 - **M08:** Transactional row-level locks preventing prediction race conditions and double settlement.
 - **M09–M10:** Chat rate limiting (5/10s HTTP `429`), fail-closed AI moderation (HTTP `422`/`503`), XSS-safe rendering.

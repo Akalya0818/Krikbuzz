@@ -45,3 +45,11 @@ Honest log of where AI assistance is used during development, how outputs are ve
 - **Verification Performed:**
   - Switched FastAPI dependencies to `Annotated[T, Depends(...)]` to eliminate all 9 Ruff `B008` warnings.
   - Verified 17/17 pytest tests on live PostgreSQL 16, rebuilt Docker backend container, and ran HTTP smoke tests against `http://localhost:8000` with cleanup.
+
+## Module 04 — Deterministic Cricket Scoring Engine (2026-12-21)
+
+- **AI Assistance Used:**
+  - Authored `app/cricket/rules.py`, `app/cricket/generator.py`, and `tests/test_cricket_engine.py` implementing the user-corrected scoring rules subset.
+- **Verification Performed:**
+  - Caught & fixed a test-only mid-over bowler swap in `test_wickets_caught_modern_rule_run_out_and_all_out` (engine validation worked as intended) and wrapped two long comments for Ruff `E501`.
+  - Verified 10/10 cricket tests (incl. AST purity check, JSON RNG round-trip, 600-delivery multi-innings invariants), 27/27 full backend pytest suite, and identical repeat runs on `seed=20261221`.

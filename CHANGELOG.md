@@ -2,6 +2,13 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.4.0] — 2026-12-21 (Module 04)
+### Added
+- Pure, deeply immutable cricket scoring engine (`app/cricket/rules.py`) covering the documented rules subset (zero FastAPI/SQLAlchemy/LLM imports).
+- Explicit `DeliveryEvent` components (`runs_batter`, `wides`, `no_balls`, `byes`, `leg_byes`, `completed_running_runs`, `is_boundary`, dismissal fields) preventing `total_runs % 2` strike bugs.
+- Isolated seeded `DeliveryGenerator` with JSON-safe `random.Random` state serialization/restoration.
+- 10 dedicated unit/invariant tests including 600-delivery multi-innings validation (`test_cricket_engine.py`).
+
 ## [0.3.0] — 2026-12-21 (Module 03)
 ### Added
 - `POST /api/auth/signup`, `POST /api/auth/login`, and helper `GET /api/auth/me` with strict `extra="forbid"` Pydantic schemas and explicit `UserPublic` response serialization.

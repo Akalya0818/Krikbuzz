@@ -27,13 +27,17 @@
 - Protected endpoints require header: `Authorization: Bearer <token>`. Missing/invalid/expired tokens return HTTP **`401`** (`WWW-Authenticate: Bearer`); non-admin hitting admin routes returns HTTP **`403`**.
 - Helper endpoint: `GET /api/auth/me` (Bearer required) → `200 OK` returning `{ "id", "email", "name", "role" }`.
 
-## 3. Matches & Replay
-- `GET /api/matches` — Lists available matches (always includes `demo`), live status, active `cycle`, scoreboard summary.
-- `GET /api/matches/:id/balls?since=<seq>` → `200 OK`
+## 3. Matches & Replay (Public Read Endpoints)
+- `GET /api/matches` → `200 OK` returning `{"matches": [...]}` from one read-only `REPEATABLE READ` snapshot (always includes `demo`, with `id`, `title`, `status`, `oversPerInnings`, `teamA`, `teamB`, `cycle`, `innings`, `lastSeq` = `next_seq - 1`, `battingTeam`, `bowlingTeam`, `scoreboard`).
+- `GET /api/matches/:id` → `200 OK` (`404` unknown) returning active cycle, innings array (distinguishing `in_progress` vs `completed`), batting & bowling scorecards, `target`, `currentOverDeliveries` (includes illegal deliveries), and `latestCompletedCycle`.
+- `GET /api/matches/:id/balls?since=<seq>` → `200 OK` (`404` unknown, `422` negative/non-integer/BIGINT-overflow `since`; defaults to `0`):
 ```json
-{ "balls": [ { "seq": 1, "...": "..." } ] }
+{ "balls": [ { "type": "ball", "seq": 1, "...": "..." } ] }
 ```
-Returns **every** ball with `seq > since` in strictly ascending `seq` order. Historical balls are never purged.
+  - Captures explicit high-water mark (`COALESCE(MAX(seq), 0)`) inside a read-only `REPEATABLE READ` snapshot; returns strictly ascending `since < seq <= hwm` across innings & cycles.
+  - Streams valid `application/json` in bounded keyset chunks (`250` rows/chunk); empty tail returns exact `{"balls":[]}`.
+  - Missing commentary returns `"commentary": null` without skipping deliveries; template commentary is strictly labeled `"source": "template"`.
+  - Uses canonical ball event shape shared with M05 `ws_outbox` and M07 WebSockets (`batterId`/`batter`, `nonStrikerId`/`nonStriker`, `bowlerId`/`bowler`, `scoreboard`, `createdAt` UTC ISO-8601).
 
 ## 4. WebSocket
 - Endpoint: `/ws?matchId=<id>&since=<seq>`

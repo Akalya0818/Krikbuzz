@@ -2,6 +2,13 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.6.0] — 2026-12-21 (Module 06)
+### Added
+- Canonical shared ball-event projector (`app/services/events.py`) reused across M05 `ws_outbox`, M06 REST replay, and M07 WebSockets.
+- Public read-only `REPEATABLE READ` snapshot APIs: `GET /api/matches`, `GET /api/matches/{match_id}` (deterministic M04 scorecards & current over incl. extras), and HWM chunked streaming `GET /api/matches/{match_id}/balls?since=<seq>`.
+- Explicit Pydantic match/replay response schemas (`app/schemas/matches.py`).
+- Live PostgreSQL 16 test suite (`test_match_apis.py`) covering HWM isolation, outbox parity, N+1 check, missing commentary, scorecard reconciliation, and `uq_deliveries_match_seq` index plan.
+
 ## [0.5.0] — 2026-12-21 (Module 05)
 ### Added
 - Concurrency-safe idempotent seeding (`match_seed.py`) with original fictional teams (`Deccan Strikers` vs `Coastal Falcons`, 11 players each), 6-over default `"demo"` match, and `next_seq=1` ("next sequence to allocate").

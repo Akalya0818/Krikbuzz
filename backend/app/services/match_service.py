@@ -30,6 +30,7 @@ from app.db.models import (
     Team,
     WSOutbox,
 )
+from app.services.events import build_canonical_ball_event
 from app.services.match_seed import derive_cycle_seed, derive_innings_seed
 
 logger = logging.getLogger(__name__)
@@ -466,46 +467,41 @@ def advance_match_delivery(
                 )
                 db.flush()
 
-        # 14. Build mandatory-compatible JSON payload & write transactional ws_outbox row.
-        payload: dict[str, Any] = {
-            "type": "ball",
-            "v": 1,
-            "seq": seq,
-            "matchId": match.id,
-            "cycle": cycle.cycle_number,
-            "innings": innings.innings_no,
-            "over": outcome.over_no,
-            "ballInOver": outcome.ball_in_over,
-            "deliveryIndex": outcome.delivery_index,
-            "isLegal": outcome.is_legal,
-            "extraType": outcome.extra_type,
-            "runsBatter": outcome.runs_batter,
-            "runsExtras": outcome.runs_extras,
-            "totalRuns": outcome.total_runs,
-            "isWicket": outcome.is_wicket,
-            "dismissalType": outcome.dismissal_type.value if outcome.dismissal_type else None,
-            "batter": player_names[outcome.striker_id],
-            "nonStriker": player_names[outcome.non_striker_id],
-            "bowler": player_names[outcome.bowler_id],
-            "battingTeam": team_codes[innings.batting_team_id],
-            "bowlingTeam": team_codes[innings.bowling_team_id],
-            "scoreboard": {
-                "runs": outcome.state.total_runs,
-                "wickets": outcome.state.wickets,
-                "legalDeliveries": outcome.state.legal_deliveries,
-                "overs": format_overs(outcome.state.legal_deliveries),
-                "runRate": calculate_run_rate(
-                    outcome.state.total_runs, outcome.state.legal_deliveries
-                ),
-                "target": innings.target_runs,
-            },
-            "commentary": {"source": "template", "text": template_text},
-            "transition": transition,
-            "cycleResult": cycle_result,
-            "createdAt": delivery.created_at.isoformat()
-            if delivery.created_at
-            else now_utc.isoformat(),
-        }
+        # 14. Build canonical ball event payload & write transactional ws_outbox row.
+        payload = build_canonical_ball_event(
+            seq=seq,
+            match_id=match.id,
+            cycle_number=cycle.cycle_number,
+            innings_no=innings.innings_no,
+            over_no=outcome.over_no,
+            ball_in_over=outcome.ball_in_over,
+            delivery_index=outcome.delivery_index,
+            is_legal=outcome.is_legal,
+            extra_type=outcome.extra_type,
+            runs_batter=outcome.runs_batter,
+            runs_extras=outcome.runs_extras,
+            total_runs=outcome.total_runs,
+            is_wicket=outcome.is_wicket,
+            dismissal_type=outcome.dismissal_type.value if outcome.dismissal_type else None,
+            batter_id=outcome.striker_id,
+            batter_name=player_names[outcome.striker_id],
+            non_striker_id=outcome.non_striker_id,
+            non_striker_name=player_names[outcome.non_striker_id],
+            bowler_id=outcome.bowler_id,
+            bowler_name=player_names[outcome.bowler_id],
+            batting_team_code=team_codes[innings.batting_team_id],
+            bowling_team_code=team_codes[innings.bowling_team_id],
+            post_runs=outcome.state.total_runs,
+            post_wickets=outcome.state.wickets,
+            post_legal_balls=outcome.state.legal_deliveries,
+            overs_display=format_overs(outcome.state.legal_deliveries),
+            run_rate=calculate_run_rate(outcome.state.total_runs, outcome.state.legal_deliveries),
+            target_runs=innings.target_runs,
+            commentary={"source": "template", "text": template_text},
+            transition=transition,
+            cycle_result=cycle_result,
+            created_at=delivery.created_at if delivery.created_at else now_utc,
+        )
 
         db.add(
             WSOutbox(

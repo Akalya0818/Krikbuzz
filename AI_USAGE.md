@@ -62,3 +62,11 @@ Honest log of where AI assistance is used during development, how outputs are ve
   - Clarified M04 verification tuple (`delivery_index=123` = 120 legal + 3 illegal extras).
   - Caught & fixed `test_all_out_and_target_chase_explicit` using a 2-over match instead of 1-over so 10 wickets occur before `overs_complete`.
   - Verified live Docker rebuild with `SIMULATOR_ENABLED=true`, live admin RBAC smoke tests, and measured actual committed inter-delivery intervals.
+
+## Module 06 — Match APIs & Persistent Sequence Replay (2026-12-21)
+
+- **AI Assistance Used:**
+  - Extracted canonical ball-event projector (`app/services/events.py`), authored `app/schemas/matches.py`, `app/services/match_queries.py`, expanded `app/api/matches.py`, and wrote `tests/test_match_apis.py`.
+- **Verification Performed:**
+  - Caught & corrected two test-side assumptions: (1) 3 singles (not 4) complete innings 1 in the 1-over scorecard test; (2) on small dev tables Postgres picks `Seq Scan`, so `test_replay_uses_match_seq_index_plan` disables seqscan inside a rolled-back tx to confirm `uq_deliveries_match_seq` usability.
+  - Verified full backend suite in a clean PowerShell subshell so test env vars cannot leak into Docker Compose; ran live `EXPLAIN ANALYZE` and live smoke tests across all 3 endpoints.

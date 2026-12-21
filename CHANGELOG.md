@@ -2,6 +2,13 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.2.0] — 2026-12-21 (Module 02)
+### Added
+- SQLAlchemy 2.0 typed declarative schema with 15 PostgreSQL 16 tables, UTC `TIMESTAMPTZ` defaults, explicit `ON DELETE RESTRICT` foreign keys, named `CHECK` constraints, and partial/functional unique indexes.
+- Deterministic Alembic initial migration (`3c4b262ba623`) verified via `upgrade head` → `check` → `downgrade base` → `upgrade head`.
+- Live PostgreSQL 16 schema constraint & two-connection concurrency test suite (`test_schema_constraints.py`).
+- Full schema reference in `DATABASE_DESIGN.md`.
+
 ## [0.1.0] — 2026-12-21 (Module 01)
 ### Added
 - Monorepo layout (`backend/`, `frontend/`, `.github/workflows/ci.yml`).

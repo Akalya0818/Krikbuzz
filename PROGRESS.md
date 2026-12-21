@@ -14,8 +14,8 @@
 | Module | Title | Target Date | Status | Commit | Notes |
 |---|---|---|---|---|---|
 | M00 | Preflight, feasibility & architecture | Dec 21 | `APPROVED` | `c500e41` | Approved by user; documentation baseline complete |
-| M01 | Repository, frontend/backend foundation, Docker & CI | Dec 21 | `AWAITING_REVIEW` | pending | Live PG 16.16 healthy, all tests/builds/scans pass |
-| M02 | PostgreSQL schema, constraints & Alembic migrations | Dec 21 | `NOT_STARTED` | — | Full normalized schema + `ws_outbox` |
+| M01 | Repository, frontend/backend foundation, Docker & CI | Dec 21 | `APPROVED` | `8cb1d52` | Live PG 16.16 healthy, all checks passed |
+| M02 | PostgreSQL schema, constraints & Alembic migrations | Dec 21 | `AWAITING_REVIEW` | pending | 15 tables, round-trip verified, 11/11 pytest, ruff clean |
 | M03 | Authentication & server-side roles | Dec 21 | `NOT_STARTED` | — | JWT Bearer, Argon2, env admin bootstrap |
 | M04 | Deterministic cricket scoring engine | Dec 21 | `NOT_STARTED` | — | Pure Python rules, zero LLM math |
 | M05 | Always-live `demo` simulator & restart recovery | Dec 21 | `NOT_STARTED` | — | 2.5s cadence, advisory lock, continuous loop |

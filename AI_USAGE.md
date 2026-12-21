@@ -28,3 +28,12 @@ Honest log of where AI assistance is used during development, how outputs are ve
 - **Unblock & Corrective Pass (after user installed WSL2 & started Docker Desktop):**
   - Ran `docker compose up -d --build`, verified `krikbuzz-postgres` (`PostgreSQL 16.16`) healthy and `krikbuzz-backend` started strictly afterward (~5.4s later).
   - Ran live `test_live_postgresql_16_connectivity` (5/5 backend tests passed, 0 skipped), verified exact `GET /api/health` response, untracked `*.tsbuildinfo` files, added `*.tsbuildinfo` to `.gitignore`, and reran all frontend/backend/secret checks cleanly.
+
+## Module 02 — PostgreSQL Schema, Constraints & Alembic Migrations (2026-12-21)
+
+- **AI Assistance Used:**
+  - Authored SQLAlchemy 2.0 typed declarative models (`models.py`), Alembic configuration/env, live constraint/concurrency tests, and `DATABASE_DESIGN.md`.
+- **Verification Performed:**
+  - Verified Alembic round-trip (`upgrade head` → `check` → `downgrade base` → `upgrade head`) on empty Docker PostgreSQL 16.16.
+  - Caught & fixed savepoint rollback scope in `test_schema_constraints.py` (switched to `begin_nested()`) so expected `IntegrityError` assertions do not undo seeded fixture rows.
+  - Formatted code and verified `ruff check`, 11/11 pytest tests (incl. two-connection concurrency tests), zero orphaned custom enum types, zero leftover test rows, and healthy Docker services.

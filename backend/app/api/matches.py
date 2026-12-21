@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -74,13 +74,18 @@ def replay_match_balls(
 @router.post("/{match_id}/simulate", status_code=status.HTTP_200_OK)
 def simulate_next_delivery(
     match_id: str,
+    request: Request,
     _admin: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> dict[str, Any]:
     """Admin-only: advance the match by one deterministic delivery."""
     try:
-        return advance_match_delivery(db, match_id, base_seed=settings.demo_seed)
+        payload = advance_match_delivery(db, match_id, base_seed=settings.demo_seed)
+        dispatcher = getattr(request.app.state, "outbox_dispatcher", None)
+        if dispatcher is not None:
+            dispatcher.notify()
+        return payload
     except MatchNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

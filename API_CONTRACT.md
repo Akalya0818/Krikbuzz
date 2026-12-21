@@ -53,6 +53,9 @@
 (`source` is strictly `"template"` for pending placeholder or `"ai"` for validated LLM output.)
 - Additional event types: `chat`, `leaderboard`, `prediction_settled`, `innings_summary`, `ping`.
 - **Delivery guarantee:** At-least-once recovery + sequence-based deduplication (`effectively-once` ordered client processing).
+- **Validation & close codes:** `matchId` required and must exist; `since` defaults to `0` (`0..BIGINT max`); unauthorized browser `Origin` or invalid params close with **`1008`**; slow consumer / live queue overflow closes with **`1013`**; server shutdown closes with **`1001`**. Non-browser clients omitting `Origin` are allowed.
+- **Heartbeats:** Server sends `{"type": "ping", "ts": "<utc-iso>"}` when idle (`15s`); clients do not need a custom pong to continue receiving balls.
+- **Observability helper:** `GET /api/health/realtime` (separate from exact `GET /api/health` → `{"status":"ok"}`) reports `activeConnections`, `slowClientCloses`, `unpublishedBallBacklog`, `poisonEvents`, `outboxIsLeader`, `simulatorIsLeader`.
 
 ## 5. Predictions & Leaderboard
 - `POST /api/matches/:id/predictions` (Auth required)

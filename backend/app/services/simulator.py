@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import Engine, text
@@ -27,6 +28,7 @@ class DemoMatchSimulator:
         leader_retry_seconds: float,
         advisory_lock_key: int,
         base_seed: int,
+        on_commit: Callable[[], None] | None = None,
     ) -> None:
         self._engine = engine
         self._session_factory = session_factory
@@ -35,6 +37,7 @@ class DemoMatchSimulator:
         self._leader_retry = leader_retry_seconds
         self._lock_key = advisory_lock_key
         self._base_seed = base_seed
+        self._on_commit = on_commit
         self._stop_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
         self._lock_conn: Connection | None = None
@@ -153,6 +156,8 @@ class DemoMatchSimulator:
                 payload = await loop.run_in_executor(self._executor, self._run_one_tick_sync)
                 duration_ms = (time.monotonic() - t0) * 1000.0
                 backoff = 1.0
+                if self._on_commit is not None:
+                    self._on_commit()
                 logger.info(
                     "Simulator committed ball "
                     "(match_id=%s, seq=%s, duration_ms=%.1f, transition=%s)",

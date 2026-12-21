@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from uuid import uuid4
@@ -11,9 +12,12 @@ from sqlalchemy.engine import Engine
 
 from app.api.auth import router as auth_router
 from app.api.matches import router as matches_router
+from app.api.ws import router as ws_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_ctx
 from app.db.session import get_engine, get_session_factory
+from app.realtime.hub import MatchWebSocketHub
+from app.realtime.outbox_dispatcher import BallOutboxDispatcher, count_unpublished_ball_backlog
 from app.services.bootstrap import ensure_admin_user
 from app.services.match_seed import ensure_demo_match_seeded
 from app.services.simulator import DemoMatchSimulator
@@ -41,10 +45,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         logger.info("Starting Krikbuzz Live backend (env=%s)", cfg.app_env)
         simulator: DemoMatchSimulator | None = None
+        dispatcher: BallOutboxDispatcher | None = None
+        session_factory = get_session_factory()
+        ws_hub = MatchWebSocketHub(
+            session_factory=session_factory,
+            live_queue_maxsize=cfg.ws_live_queue_maxsize,
+            replay_chunk_size=cfg.ws_replay_chunk_size,
+            replay_concurrency=cfg.ws_replay_concurrency,
+            heartbeat_seconds=cfg.ws_heartbeat_seconds,
+            send_timeout_seconds=cfg.ws_send_timeout_seconds,
+        )
+        app.state.ws_hub = ws_hub
+        app.state.outbox_dispatcher = None
+        app.state.simulator = None
+
         if cfg.db_check_on_startup:
             db_version = check_database_connection(cfg.database_url)
             logger.info("Database connectivity verified: %s", db_version.split(",")[0])
-            session_factory = get_session_factory()
             if cfg.admin_email and cfg.admin_password:
                 with session_factory() as db:
                     ensure_admin_user(db, cfg.admin_email, cfg.admin_password)
@@ -56,6 +73,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         overs_per_innings=cfg.demo_overs_per_innings,
                         base_seed=cfg.demo_seed,
                     )
+            if cfg.outbox_enabled:
+                dispatcher = BallOutboxDispatcher(
+                    engine=get_engine(),
+                    session_factory=session_factory,
+                    hub=ws_hub,
+                    poll_interval_seconds=cfg.outbox_poll_interval_seconds,
+                    advisory_lock_key=cfg.outbox_advisory_lock_key,
+                )
+                app.state.outbox_dispatcher = dispatcher
+                await dispatcher.start()
+            if cfg.simulator_enabled:
                 simulator = DemoMatchSimulator(
                     engine=get_engine(),
                     session_factory=session_factory,
@@ -64,17 +92,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     leader_retry_seconds=cfg.simulator_leader_retry_seconds,
                     advisory_lock_key=cfg.simulator_advisory_lock_key,
                     base_seed=cfg.demo_seed,
+                    on_commit=dispatcher.notify if dispatcher is not None else None,
                 )
                 app.state.simulator = simulator
                 await simulator.start()
         yield
+        # Clean reverse-order shutdown: stop producers -> stop dispatcher -> close WS clients.
         if simulator is not None:
             await simulator.stop()
+        if dispatcher is not None:
+            await dispatcher.stop()
+        await ws_hub.shutdown()
         logger.info("Shutting down Krikbuzz Live backend")
 
     app = FastAPI(
         title="Krikbuzz Live API",
-        version="0.5.0",
+        version="0.7.0",
         lifespan=lifespan,
     )
     app.state.settings = cfg
@@ -103,8 +136,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.get("/api/health/realtime")
+    async def realtime_health(request: Request) -> dict[str, object]:
+        hub: MatchWebSocketHub = request.app.state.ws_hub
+        dispatcher: BallOutboxDispatcher | None = request.app.state.outbox_dispatcher
+        simulator: DemoMatchSimulator | None = request.app.state.simulator
+        backlog = 0
+        if dispatcher is not None:
+            backlog = await asyncio.to_thread(count_unpublished_ball_backlog, get_session_factory())
+        return {
+            "activeConnections": hub.active_connections,
+            "slowClientCloses": hub.slow_client_closes,
+            "unpublishedBallBacklog": backlog,
+            "poisonEvents": dispatcher.poison_events if dispatcher is not None else 0,
+            "outboxIsLeader": dispatcher.is_leader if dispatcher is not None else False,
+            "simulatorIsLeader": simulator.is_leader if simulator is not None else False,
+        }
+
     app.include_router(auth_router)
     app.include_router(matches_router)
+    app.include_router(ws_router)
     return app
 
 

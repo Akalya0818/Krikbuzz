@@ -55,6 +55,16 @@ class Settings(BaseSettings):
     demo_overs_per_innings: int = Field(default=6, ge=1, le=50)
     demo_seed: int = 20261221
 
+    # WebSocket hub & transactional ball outbox dispatcher
+    ws_live_queue_maxsize: int = Field(default=256, ge=4, le=4096)
+    ws_replay_chunk_size: int = Field(default=200, ge=10, le=1000)
+    ws_replay_concurrency: int = Field(default=4, ge=1, le=32)
+    ws_heartbeat_seconds: float = Field(default=15.0, ge=1.0, le=120.0)
+    ws_send_timeout_seconds: float = Field(default=5.0, ge=0.2, le=30.0)
+    outbox_enabled: bool = False
+    outbox_poll_interval_seconds: float = Field(default=0.25, ge=0.05, le=0.5)
+    outbox_advisory_lock_key: int = 202612210007
+
     @field_validator("cors_origins", "ws_allowed_origins")
     @classmethod
     def validate_origins_not_empty(cls, value: str) -> str:

@@ -70,3 +70,11 @@ Honest log of where AI assistance is used during development, how outputs are ve
 - **Verification Performed:**
   - Caught & corrected two test-side assumptions: (1) 3 singles (not 4) complete innings 1 in the 1-over scorecard test; (2) on small dev tables Postgres picks `Seq Scan`, so `test_replay_uses_match_seq_index_plan` disables seqscan inside a rolled-back tx to confirm `uq_deliveries_match_seq` usability.
   - Verified full backend suite in a clean PowerShell subshell so test env vars cannot leak into Docker Compose; ran live `EXPLAIN ANALYZE` and live smoke tests across all 3 endpoints.
+
+## Module 07 — WebSocket Hub, Outbox Dispatcher & Race-Free Reconnection (2026-12-21)
+
+- **AI Assistance Used:**
+  - Authored `app/realtime/hub.py`, `app/realtime/outbox_dispatcher.py`, `app/api/ws.py`, `tests/test_websocket_hub.py`, and real async network `tests/load_test_ws.py`.
+- **Verification Performed:**
+  - Fixed two test-side issues: (1) wrapped `TestClient(app)` in a `with` context manager so lifespan initializes `app.state.ws_hub`; (2) added `await asyncio.sleep(0.01)` between broadcasts in the slow-client test so the healthy client's 4-slot queue isn't synchronously flooded in 0.01ms.
+  - Verified 44/44 live PostgreSQL 16 pytest tests, rebuilt Docker with `OUTBOX_ENABLED=true`, confirmed backlog drained cleanly (`0` unpublished), ran real 50-client live TCP WS load test (`200/200`, max `97.9 ms`, 0 missing/dupes/out-of-order), and ran real Docker restart/reconnect test (`[533, 534, 535]`).

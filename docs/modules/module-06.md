@@ -1,6 +1,6 @@
 # Module 06 — Match APIs & Persistent Sequence Replay
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED`  
 **Target Date:** Dec 21, 2026  
 
 ## 1. Objective

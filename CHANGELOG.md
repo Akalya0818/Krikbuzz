@@ -2,6 +2,14 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.7.0] — 2026-12-21 (Module 07)
+### Added
+- Public match-scoped WebSocket `/ws?matchId=<id>&since=<seq>` (`app/api/ws.py`) with strict `matchId`/`since` validation, browser `Origin` enforcement (`1008`), non-browser client support, and clean disconnect teardown.
+- `MatchWebSocketHub` (`app/realtime/hub.py`) with explicit `asyncio.Lock` `REPLAYING` → `DRAINING` → `LIVE` state machine, subscribe-before-replay, bounded replay concurrency semaphore (`4`), chunked direct backpressure (>256 balls supported), single writer per client, idle `ping` heartbeats, and slow-client isolation (`1013`).
+- `BallOutboxDispatcher` (`app/realtime/outbox_dispatcher.py`) publishing `event_type="ball"` strictly head-of-line per match in ascending `seq` order under fixed 64-bit PostgreSQL advisory lock `202612210007`, with post-commit wake and `0.25s` fallback poll.
+- Realtime observability endpoint `GET /api/health/realtime`.
+- Comprehensive WS/outbox tests (`test_websocket_hub.py`) and real 50-client async network load test (`tests/load_test_ws.py`).
+
 ## [0.6.0] — 2026-12-21 (Module 06)
 ### Added
 - Canonical shared ball-event projector (`app/services/events.py`) reused across M05 `ws_outbox`, M06 REST replay, and M07 WebSockets.

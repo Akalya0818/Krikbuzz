@@ -94,24 +94,15 @@ flowchart LR
 
 > **Delivery semantics:** At-least-once recovery with sequence-based deduplication, providing **effectively-once ordered client processing** (never falsely claiming impossible exactly-once network delivery).
 
-### Protocol
-1. Client connects to `/ws?matchId=<id>&since=<seq>`.
-2. **Subscribe & Buffer First:** Hub registers a `ClientSession` in `REPLAYING` state with a bounded `live_buffer` queue so live ball commits arriving during replay are retained.
-3. **Explicit High-Water Mark (`db_hwm`):** Read a consistent DB snapshot:
-   - `db_hwm = COALESCE(MAX(seq), 0)` for `match_id`.
-   - Stream historical balls `since < seq <= db_hwm ORDER BY seq ASC` in bounded DB chunks (e.g., 200 rows/page).
-4. **Replay Backpressure (No False Disconnects):**
-   - Historical replay is **never** stuffed all at once into the 256-message live queue.
-   - The session's **single dedicated writer task** pulls replay chunks directly from the cursor and awaits `ws.send_json(...)` with natural TCP/asyncio backpressure.
-   - Therefore, a healthy client reconnecting after a long absence (e.g., 2,000 missed balls) is **not** disconnected merely because history exceeds 256 messages.
-   - Meanwhile, the bounded `live_buffer` only holds *newly committed live events* arriving while replay is in progress. Only an unrecoverably slow live client whose live queue overflows is closed cleanly (`1013` / `4008`).
-5. **Atomic Handoff to LIVE:** After the last chunk up to `db_hwm` is written, drain `live_buffer` in ascending `seq` order, discard any event with `seq <= last_sent_seq`, emit remaining events, and switch state to `LIVE`.
-6. **Steady-State Live Fan-Out:** Direct enqueue to bounded per-client `send_queue` (`maxsize=256`); the same single writer task guarantees strict wire ordering per client.
-7. **Transactional Outbox (Ascending `seq` Order):**
-   - Every committed ball writes a `ws_outbox` row inside the same DB transaction.
-   - The outbox dispatcher wakes post-commit and also polls periodically for recovery (if publish failed after DB commit or on restart).
-   - For each `match_id`, the dispatcher selects unpublished rows **`ORDER BY seq ASC`** and stops at the first failed/unacknowledged row (head-of-line retry) so a later sequence number **never leapfrogs** an earlier unpublished ball during retries.
-8. **Client Hardening:** Track `lastSeq`; ignore `seq <= lastSeq`; recover gaps (`seq > lastSeq + 1`) via `GET /api/matches/:id/balls?since=<lastSeq>`; reconnect with exponential backoff + jitter using `since=<lastSeq>`.
+### Protocol & State Machine
+1. Client connects to `/ws?matchId=<id>&since=<seq>` (`since` defaults to `0`, `0..BIGINT max`; invalid `matchId`/`since`/disallowed browser `Origin` closes with `1008`; non-browser clients omitting `Origin` are permitted).
+2. **Subscribe-Before-Replay:** Hub registers `ClientSession` in `REPLAYING` state BEFORE any replay DB query executes, protecting every `REPLAYING`/`DRAINING`/`LIVE`/`CLOSED` transition with an explicit per-session **`asyncio.Lock`**.
+3. **Bounded DB Concurrency & Pool Safety:** `ws_replay_concurrency` (`asyncio.Semaphore`, default `4`) bounds concurrent replay reads; each chunk uses a **short-lived** DB session inside `asyncio.to_thread` — never holding a DB connection for the WebSocket lifetime or blocking the asyncio event loop.
+4. **Explicit High-Water Mark (`db_hwm`) & Replay Backpressure:** Capture `hwm = COALESCE(MAX(seq), 0)`, stream immutable deliveries `since < seq <= hwm` in 200-row chunks directly through the client's **single dedicated writer task** with natural awaited send backpressure (a healthy client replaying > 256 balls completes cleanly).
+5. **Lock-Protected Drain-to-Live Handoff:** Repeat-drain loop pops `live_buffer` batches, skips `seq <= last_sent_seq`, awaits ordered send, and sets `LIVE` **only while holding `session.state_lock` when `live_buffer` is empty** — impossible for newly arriving live events to overtake buffered predecessors.
+6. **Single Writer & Slow-Client Isolation:** Exactly one writer task calls `websocket.send_json`; updates `last_sent_seq` strictly *after* send completes; emits JSON `{"type":"ping","ts":"..."}` heartbeats on idle timeout (no extra heartbeat task, no pong required). Slow clients whose bounded live queue (`maxsize=256`) fills or send times out (`5s`) close cleanly with **`1013`**.
+7. **Transactional Outbox Dispatcher (`event_type="ball"` only in M07):** Single-leader PostgreSQL advisory lock **`202612210007`** on a dedicated `AUTOCOMMIT` connection. Strict per-match head-of-line `ORDER BY seq ASC, id ASC` (no `SKIP LOCKED` leapfrogging); poison/malformed rows log `CRITICAL` and halt visibly; woken post-commit by both simulator & `/simulate` with `0.25s` (`<= 0.5s`) fallback poll. Non-ball event dispatch deferred to M09–M13 so balls never starve non-ball events.
+8. **Shutdown Order:** Stop simulator → stop outbox dispatcher (leaving unpublished rows recoverable) → close WS clients with `1001` & cancel writer tasks.
 
 ## 6. AI Subsystems & Continuous Cost Model (2.5s Cadence)
 

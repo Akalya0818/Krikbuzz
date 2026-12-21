@@ -25,3 +25,6 @@ Honest log of where AI assistance is used during development, how outputs are ve
   - Ran `ruff check app tests`, `pytest -v`, `npm run typecheck`, `npm test -- --run`, `npm run build`, bundle secret scan, and `docker compose config --quiet`.
   - Fixed real `tsc -b` error (`TS2580: Cannot find name 'process'`) in `frontend/vite.config.ts` using Vite `loadEnv`.
   - Discovered and honestly reported `BLOCKED` live PostgreSQL 16 Docker check: `wsl --status` confirms WSL2 is not installed on Windows 11 Home, so Docker Desktop cannot start.
+- **Unblock & Corrective Pass (after user installed WSL2 & started Docker Desktop):**
+  - Ran `docker compose up -d --build`, verified `krikbuzz-postgres` (`PostgreSQL 16.16`) healthy and `krikbuzz-backend` started strictly afterward (~5.4s later).
+  - Ran live `test_live_postgresql_16_connectivity` (5/5 backend tests passed, 0 skipped), verified exact `GET /api/health` response, untracked `*.tsbuildinfo` files, added `*.tsbuildinfo` to `.gitignore`, and reran all frontend/backend/secret checks cleanly.

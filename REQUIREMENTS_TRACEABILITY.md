@@ -6,7 +6,7 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `PASS` | `FAIL` | `BLOCKED` | `DE
 
 | Req ID | Requirement | Module | Source Files | Automated Test | Local Verification | Public Verification | Status |
 |---|---|---|---|---|---|---|---|
-| `REQ-HEALTH` | `GET /api/health` returns `{"status":"ok"}` | M01, M06 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-HEALTH` | `GET /api/health` returns `{"status":"ok"}` | M01, M06 | `backend/app/main.py` | `backend/tests/test_health.py` | `PASS` (HTTP 200 `{"status":"ok"}`) | — | `PASS` (local) |
 | `REQ-AUTH-SIGNUP` | `POST /api/auth/signup` creates user, unique normalized email, Argon2 hash, returns `{token, user}` | M03 | TBD | TBD | — | — | `NOT_STARTED` |
 | `REQ-AUTH-LOGIN` | `POST /api/auth/login` verifies credentials, returns `{token, user}` | M03 | TBD | TBD | — | — | `NOT_STARTED` |
 | `REQ-AUTH-RBAC` | Bearer JWT auth + DB-backed role checks; admin-only `POST /api/matches/:id/simulate` | M03, M05 | TBD | TBD | — | — | `NOT_STARTED` |

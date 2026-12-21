@@ -14,7 +14,7 @@
 | Module | Title | Target Date | Status | Commit | Notes |
 |---|---|---|---|---|---|
 | M00 | Preflight, feasibility & architecture | Dec 21 | `APPROVED` | `c500e41` | Approved by user; documentation baseline complete |
-| M01 | Repository, frontend/backend foundation, Docker & CI | Dec 21 | `BLOCKED` | pending | Code/tests/build pass; live PG 16 blocked (WSL2 not installed) |
+| M01 | Repository, frontend/backend foundation, Docker & CI | Dec 21 | `AWAITING_REVIEW` | pending | Live PG 16.16 healthy, all tests/builds/scans pass |
 | M02 | PostgreSQL schema, constraints & Alembic migrations | Dec 21 | `NOT_STARTED` | — | Full normalized schema + `ws_outbox` |
 | M03 | Authentication & server-side roles | Dec 21 | `NOT_STARTED` | — | JWT Bearer, Argon2, env admin bootstrap |
 | M04 | Deterministic cricket scoring engine | Dec 21 | `NOT_STARTED` | — | Pure Python rules, zero LLM math |

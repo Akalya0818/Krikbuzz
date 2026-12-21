@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from uuid import uuid4
+
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine
+
+from app.core.config import Settings, get_settings
+from app.core.logging import configure_logging, request_id_ctx
+
+logger = logging.getLogger(__name__)
+
+
+def check_database_connection(database_url: str) -> str:
+    """Verify PostgreSQL connectivity using a lightweight SELECT 1 check."""
+    engine: Engine = create_engine(database_url, pool_pre_ping=True, future=True)
+    try:
+        with engine.connect() as conn:
+            version: str = conn.execute(text("SELECT version()")).scalar_one()
+            conn.execute(text("SELECT 1"))
+            return version
+    finally:
+        engine.dispose()
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    cfg = settings or get_settings()
+    configure_logging(cfg.log_level)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        logger.info("Starting Krikbuzz Live backend (env=%s)", cfg.app_env)
+        if cfg.db_check_on_startup:
+            db_version = check_database_connection(cfg.database_url)
+            logger.info("Database connectivity verified: %s", db_version.split(",")[0])
+        yield
+        logger.info("Shutting down Krikbuzz Live backend")
+
+    app = FastAPI(
+        title="Krikbuzz Live API",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
+    )
+
+    @app.middleware("http")
+    async def request_id_middleware(request: Request, call_next) -> Response:
+        req_id = request.headers.get("X-Request-ID") or str(uuid4())
+        token = request_id_ctx.set(req_id)
+        try:
+            response = await call_next(request)
+            response.headers["X-Request-ID"] = req_id
+            return response
+        finally:
+            request_id_ctx.reset(token)
+
+    @app.get("/api/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()

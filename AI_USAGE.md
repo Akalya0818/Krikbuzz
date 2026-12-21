@@ -15,3 +15,13 @@ Honest log of where AI assistance is used during development, how outputs are ve
   - All pricing/limit estimates are documented as estimates requiring live account-console verification prior to M07 hosting lock and M10 LLM lock.
 - **User-Approved Decisions:**
   - Python 3.13 isolated venv, PostgreSQL 16 via Docker Compose, React/TS + FastAPI stack, env-based admin bootstrap, Redis deferred until mandatory core passes, free-first with no unapproved paid services, local-first development, strict `GREEN SIGNAL MODULE XX` workflow.
+
+## Module 01 — Repository, Foundation, Docker & CI (2026-12-21)
+
+- **AI Assistance Used:**
+  - Monorepo scaffold authoring (`backend/`, `frontend/`, `docker-compose.yml`, `.github/workflows/ci.yml`).
+  - Dependency pinning via `pip freeze`, config validation, structured JSON logging, and test authoring.
+- **Verification Performed:**
+  - Ran `ruff check app tests`, `pytest -v`, `npm run typecheck`, `npm test -- --run`, `npm run build`, bundle secret scan, and `docker compose config --quiet`.
+  - Fixed real `tsc -b` error (`TS2580: Cannot find name 'process'`) in `frontend/vite.config.ts` using Vite `loadEnv`.
+  - Discovered and honestly reported `BLOCKED` live PostgreSQL 16 Docker check: `wsl --status` confirms WSL2 is not installed on Windows 11 Home, so Docker Desktop cannot start.

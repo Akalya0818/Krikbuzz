@@ -17,11 +17,15 @@
 ```json
 { "email": "fan@example.com", "password": "example-password" }
 ```
-- Both return `200`/`201`:
+- Both return **`200 OK`**:
 ```json
 { "token": "<jwt>", "user": { "id": "...", "email": "...", "name": "...", "role": "fan" } }
 ```
-- Protected endpoints require header: `Authorization: Bearer <token>`.
+- Request models use `extra="forbid"` (unknown fields such as client-supplied `role` are rejected with HTTP **`422`**). Public signup always creates `role="fan"`.
+- Duplicate signup (exact, mixed-case, whitespace, or concurrent) returns HTTP **`409`**.
+- Invalid login credentials (unknown email or wrong password) return identical generic HTTP **`401`** with `WWW-Authenticate: Bearer`.
+- Protected endpoints require header: `Authorization: Bearer <token>`. Missing/invalid/expired tokens return HTTP **`401`** (`WWW-Authenticate: Bearer`); non-admin hitting admin routes returns HTTP **`403`**.
+- Helper endpoint: `GET /api/auth/me` (Bearer required) → `200 OK` returning `{ "id", "email", "name", "role" }`.
 
 ## 3. Matches & Replay
 - `GET /api/matches` — Lists available matches (always includes `demo`), live status, active `cycle`, scoreboard summary.

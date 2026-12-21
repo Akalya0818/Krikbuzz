@@ -2,6 +2,14 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.3.0] — 2026-12-21 (Module 03)
+### Added
+- `POST /api/auth/signup`, `POST /api/auth/login`, and helper `GET /api/auth/me` with strict `extra="forbid"` Pydantic schemas and explicit `UserPublic` response serialization.
+- Argon2id (`argon2-cffi`) password hashing with unique per-user salts, rehashing hook, and dummy verification against user enumeration.
+- PyJWT HS256 access tokens (`sub`, `iat`, `exp`, `iss`, `aud`), strict claim validation, 60m default lifetime, and PostgreSQL-backed RBAC (`get_current_user`, `require_admin`).
+- Idempotent environment-based administrator bootstrap refusing silent promotion and password overwrite.
+- `SECURITY.md` and live PostgreSQL 16 auth test suite (`test_auth.py`).
+
 ## [0.2.0] — 2026-12-21 (Module 02)
 ### Added
 - SQLAlchemy 2.0 typed declarative schema with 15 PostgreSQL 16 tables, UTC `TIMESTAMPTZ` defaults, explicit `ON DELETE RESTRICT` foreign keys, named `CHECK` constraints, and partial/functional unique indexes.

@@ -15,8 +15,8 @@
 |---|---|---|---|---|---|
 | M00 | Preflight, feasibility & architecture | Dec 21 | `APPROVED` | `c500e41` | Approved by user; documentation baseline complete |
 | M01 | Repository, frontend/backend foundation, Docker & CI | Dec 21 | `APPROVED` | `8cb1d52` | Live PG 16.16 healthy, all checks passed |
-| M02 | PostgreSQL schema, constraints & Alembic migrations | Dec 21 | `AWAITING_REVIEW` | pending | 15 tables, round-trip verified, 11/11 pytest, ruff clean |
-| M03 | Authentication & server-side roles | Dec 21 | `NOT_STARTED` | — | JWT Bearer, Argon2, env admin bootstrap |
+| M02 | PostgreSQL schema, constraints & Alembic migrations | Dec 21 | `APPROVED` | `37ad979` | 15 tables, round-trip & 11/11 pytest verified |
+| M03 | Authentication & server-side roles | Dec 21 | `AWAITING_REVIEW` | pending | Argon2id, HS256 JWT, DB RBAC, bootstrap; 17/17 pytest |
 | M04 | Deterministic cricket scoring engine | Dec 21 | `NOT_STARTED` | — | Pure Python rules, zero LLM math |
 | M05 | Always-live `demo` simulator & restart recovery | Dec 21 | `NOT_STARTED` | — | 2.5s cadence, advisory lock, continuous loop |
 | M06 | Match APIs & persistent sequence replay | Dec 21 | `NOT_STARTED` | — | `GET /api/matches`, `balls?since=<seq>` |

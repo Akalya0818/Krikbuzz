@@ -1,6 +1,6 @@
 # Module 02 — PostgreSQL Schema, Constraints & Alembic Migrations
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED`  
 **Target Date:** Dec 21, 2026  
 
 ## 1. Objective

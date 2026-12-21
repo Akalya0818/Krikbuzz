@@ -7,9 +7,9 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `PASS` | `FAIL` | `BLOCKED` | `DE
 | Req ID | Requirement | Module | Source Files | Automated Test | Local Verification | Public Verification | Status |
 |---|---|---|---|---|---|---|---|
 | `REQ-HEALTH` | `GET /api/health` returns `{"status":"ok"}` | M01, M06 | `backend/app/main.py` | `backend/tests/test_health.py` | `PASS` (HTTP 200 `{"status":"ok"}`) | — | `PASS` (local) |
-| `REQ-AUTH-SIGNUP` | `POST /api/auth/signup` creates user, unique normalized email, Argon2 hash, returns `{token, user}` | M03 | TBD | TBD | — | — | `NOT_STARTED` |
-| `REQ-AUTH-LOGIN` | `POST /api/auth/login` verifies credentials, returns `{token, user}` | M03 | TBD | TBD | — | — | `NOT_STARTED` |
-| `REQ-AUTH-RBAC` | Bearer JWT auth + DB-backed role checks; admin-only `POST /api/matches/:id/simulate` | M03, M05 | TBD | TBD | — | — | `NOT_STARTED` |
+| `REQ-AUTH-SIGNUP` | `POST /api/auth/signup` creates user, unique normalized email, Argon2id hash, returns `{token, user}` | M03 | `backend/app/api/auth.py`, `core/security.py`, `schemas/auth.py` | `backend/tests/test_auth.py` | `PASS` (HTTP 200, 409 dup, 422 extra) | — | `PASS` (local) |
+| `REQ-AUTH-LOGIN` | `POST /api/auth/login` verifies credentials (dummy Argon2 timing guard), returns `{token, user}` | M03 | `backend/app/api/auth.py`, `core/security.py` | `backend/tests/test_auth.py` | `PASS` (HTTP 200, generic 401) | — | `PASS` (local) |
+| `REQ-AUTH-RBAC` | Bearer JWT auth + DB-backed role checks; admin-only `POST /api/matches/:id/simulate` | M03, M05 | `backend/app/api/deps.py`, `services/bootstrap.py` | `backend/tests/test_auth.py` | `PASS` (401/403 verified; `/simulate` in M05) | — | `IN_PROGRESS` |
 | `REQ-CRICKET-RULES` | Deterministic runs, wickets, legal balls, wides, no-balls, byes/leg-byes, overs (`4.2`), strike rotation, totals, RR | M04 | TBD | TBD | — | — | `NOT_STARTED` |
 | `REQ-CRICKET-TX` | Transactional scoreboard/delivery writes; no division by zero; no LLM math | M04, M05 | TBD | TBD | — | — | `NOT_STARTED` |
 | `REQ-SIM-LIVE` | Always-live `demo` match, 2.5s cadence (<=3s incl. transitions), loops continuously, monotonic `seq` | M05 | TBD | TBD | — | — | `NOT_STARTED` |

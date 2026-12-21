@@ -6,6 +6,8 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_DEV_JWT_PLACEHOLDER = "dev-insecure-jwt-secret-change-me-local-only"
+
 
 class Settings(BaseSettings):
     """Application settings validated strictly at startup."""
@@ -29,6 +31,17 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     ws_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Authentication & JWT (HS256)
+    jwt_secret: str = _DEV_JWT_PLACEHOLDER
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    jwt_issuer: str = "krikbuzz-live"
+    jwt_audience: str = "krikbuzz-live-users"
+    jwt_expire_minutes: int = Field(default=60, ge=5, le=1440)
+
+    # Optional env-based admin bootstrap (must supply BOTH or NEITHER)
+    admin_email: str | None = None
+    admin_password: str | None = None
+
     @field_validator("cors_origins", "ws_allowed_origins")
     @classmethod
     def validate_origins_not_empty(cls, value: str) -> str:
@@ -36,6 +49,13 @@ class Settings(BaseSettings):
         if not origins:
             raise ValueError("At least one explicit origin must be configured.")
         return ",".join(origins)
+
+    @field_validator("admin_email", "admin_password", mode="before")
+    @classmethod
+    def blank_str_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -46,12 +66,27 @@ class Settings(BaseSettings):
         return [item.strip() for item in self.ws_allowed_origins.split(",") if item.strip()]
 
     @model_validator(mode="after")
-    def enforce_production_guardrails(self) -> Settings:
+    def enforce_guardrails(self) -> Settings:
+        if bool(self.admin_email) != bool(self.admin_password):
+            raise ValueError(
+                "Partial admin bootstrap config: set BOTH ADMIN_EMAIL and ADMIN_PASSWORD, "
+                "or omit both."
+            )
+
         if self.app_env == "production":
             if "*" in self.cors_origin_list or "*" in self.ws_allowed_origin_list:
                 raise ValueError("Wildcard '*' origins are forbidden in production.")
             if "change-me-local-only" in self.database_url:
                 raise ValueError("Placeholder database credentials are forbidden in production.")
+            lowered_secret = self.jwt_secret.lower()
+            if (
+                self.jwt_secret == _DEV_JWT_PLACEHOLDER
+                or "change-me" in lowered_secret
+                or "placeholder" in lowered_secret
+            ):
+                raise ValueError("Placeholder JWT_SECRET is forbidden in production.")
+            if len(self.jwt_secret.encode("utf-8")) < 32:
+                raise ValueError("JWT_SECRET must be at least 32 bytes in production.")
         return self
 
 

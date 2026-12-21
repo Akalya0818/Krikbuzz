@@ -1,0 +1,32 @@
+# Krikbuzz Live — Security Architecture & Controls
+
+## 1. Password Security (Module 03)
+- **Algorithm:** **Argon2id** (`argon2-cffi==25.1.0`, `Type.ID`), unique random salt per user.
+- **Storage:** Encoded Argon2id hash only; plaintext passwords are never stored, returned, or logged.
+- **Rehashing:** `needs_rehash()` hook encapsulated in `app/core/security.py` upgrades hashes transparently on successful login if parameters tighten in future.
+- **Input bounds:** Signup enforces `min_length=8`, `max_length=128` (avoids arbitrary complexity rules that lead to predictable passwords, and blocks oversized-input Argon2 DoS).
+
+## 2. Authentication & User-Enumeration Defense
+- **JWT Standard:** `PyJWT==2.15.1`, explicit `algorithms=["HS256"]` allow-list.
+- **Required Claims:** `sub` (UUID string), `iat`, `exp` (60-minute default lifetime), `iss`, `aud` — all validated on every protected request.
+- **No role trust in JWT:** Authorization **always** loads the current `User` and `role` from PostgreSQL on every protected request; deleted users and forged/stale role claims are rejected immediately.
+- **User-enumeration protection:** Unknown email and wrong password return the exact same generic HTTP `401` (`"Invalid email or password."`). Unknown-email logins execute a real dummy Argon2id verification so timing does not trivially distinguish missing accounts.
+- **Strict request validation:** `extra="forbid"` rejects unknown fields (e.g., client-supplied `role: "admin"` returns HTTP `422`). Public signup always assigns `role="fan"`.
+- **Headers:** Missing/malformed/expired/invalid credentials return HTTP `401` with `WWW-Authenticate: Bearer`; unauthorized role returns HTTP `403`.
+
+## 3. Secrets & Environment Guardrails
+- `JWT_SECRET` must be **>= 32 UTF-8 bytes** and non-placeholder in `APP_ENV=production`.
+- Placeholder DB credentials and wildcard `*` CORS/WS origins are forbidden in `production`.
+- `.env` is excluded by `.gitignore`; `.env.example` contains placeholders only.
+- Frontend exposes strictly `VITE_`-prefixed public configuration (`envPrefix: "VITE_"`).
+
+## 4. Administrator Bootstrap
+- Runs only after PostgreSQL availability and migrations, and only when **both** `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set.
+- Partial config (only one set) fails startup validation loudly.
+- Normalizes admin email; creates idempotently; **never** silently promotes an existing fan account; **never** overwrites an existing admin's password; **never** logs passwords or hashes.
+
+## 5. Planned Controls (Upcoming Modules)
+- **M07:** WebSocket `Origin` allow-list validation, bounded per-client queues, slow-client isolation.
+- **M08:** Transactional row-level locks preventing prediction race conditions and double settlement.
+- **M09–M10:** Chat rate limiting (5/10s HTTP `429`), fail-closed AI moderation (HTTP `422`/`503`), XSS-safe rendering.
+- **M12:** Typed read-only evidence tools, prompt-injection defense, numeric grounding validator.

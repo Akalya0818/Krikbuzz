@@ -35,6 +35,12 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       BACKEND_PORT: 8000
+      JWT_SECRET: ${JWT_SECRET:-dev-insecure-jwt-secret-change-me-local-only}
+      JWT_ISSUER: ${JWT_ISSUER:-krikbuzz-live}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-krikbuzz-live-users}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     healthcheck:

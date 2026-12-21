@@ -37,3 +37,11 @@ Honest log of where AI assistance is used during development, how outputs are ve
   - Verified Alembic round-trip (`upgrade head` → `check` → `downgrade base` → `upgrade head`) on empty Docker PostgreSQL 16.16.
   - Caught & fixed savepoint rollback scope in `test_schema_constraints.py` (switched to `begin_nested()`) so expected `IntegrityError` assertions do not undo seeded fixture rows.
   - Formatted code and verified `ruff check`, 11/11 pytest tests (incl. two-connection concurrency tests), zero orphaned custom enum types, zero leftover test rows, and healthy Docker services.
+
+## Module 03 — Authentication & Server-Side Roles (2026-12-21)
+
+- **AI Assistance Used:**
+  - Authored `core/security.py`, `schemas/auth.py`, `api/deps.py`, `api/auth.py`, `services/bootstrap.py`, `tests/test_auth.py`, and `SECURITY.md`.
+- **Verification Performed:**
+  - Switched FastAPI dependencies to `Annotated[T, Depends(...)]` to eliminate all 9 Ruff `B008` warnings.
+  - Verified 17/17 pytest tests on live PostgreSQL 16, rebuilt Docker backend container, and ran HTTP smoke tests against `http://localhost:8000` with cleanup.

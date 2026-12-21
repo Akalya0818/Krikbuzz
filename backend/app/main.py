@@ -9,8 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from app.api.auth import router as auth_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_ctx
+from app.db.session import get_session_factory
+from app.services.bootstrap import ensure_admin_user
 
 logger = logging.getLogger(__name__)
 
@@ -37,14 +40,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if cfg.db_check_on_startup:
             db_version = check_database_connection(cfg.database_url)
             logger.info("Database connectivity verified: %s", db_version.split(",")[0])
+            if cfg.admin_email and cfg.admin_password:
+                with get_session_factory()() as db:
+                    ensure_admin_user(db, cfg.admin_email, cfg.admin_password)
         yield
         logger.info("Shutting down Krikbuzz Live backend")
 
     app = FastAPI(
         title="Krikbuzz Live API",
-        version="0.1.0",
+        version="0.3.0",
         lifespan=lifespan,
     )
+    app.state.settings = cfg
 
     app.add_middleware(
         CORSMiddleware,
@@ -70,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    app.include_router(auth_router)
     return app
 
 

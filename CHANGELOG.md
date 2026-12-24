@@ -2,6 +2,12 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.21.0] — 2026-12-24 (Module 21)
+### Added
+- Repeatable 50-client WebSocket & HTTP load/reconnect validation harness (`backend/tests/load_test_m21.py`) supporting `--mode inprocess` (real `MatchWebSocketHub` & FastAPI ASGI app, zero Docker needed) and `--mode live` (live Docker Compose backend).
+- Executed real measured in-process 50-client benchmarks across Scenarios A–E: normal fan-out (`1,000/1,000` delivered, `0` missing/dupes/OOO, P50 `8.07 ms`, P95 `13.67 ms`, P99 `14.62 ms`, MAX `15.59 ms`), partial disconnect & cursor recovery (`0` missing/dupes), staggered mass reconnect (`50/50` in `148.69 ms`), slow-client backpressure (`5/5` slow closed, `45/45` healthy complete), interleaved non-ball cursor isolation (`PASS`), and 50-client HTTP load (`1,284.5 RPS`, `0` errors, P99 `39.75 ms`).
+- Live Docker PG16/outbox/simulator/Playwright-live checks remain honestly marked `BLOCKED` while Docker Desktop daemon is stopped.
+
 ## [0.20.0] — 2026-12-24 (Module 20)
 ### Added
 - Multi-stage non-root production `backend/Dockerfile` (`python:3.13-slim`, wheels stage, `appuser`, `HEALTHCHECK`, `--workers 1` documented, `--proxy-headers`, `--timeout-graceful-shutdown 15`) and `backend/.dockerignore`.

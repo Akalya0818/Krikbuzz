@@ -34,8 +34,8 @@
 | M17 | AI commentary, Q&A & summary interfaces | Dec 23 | `APPROVED` | `a0ebfb0` | Live commentary, Ask the Match, 3-highlight innings summaries |
 | M18 | Accessibility, loading, error & connection states | Dec 23 | `APPROVED` | `0aeef79` | Focus trap/restore, Arrow tabs, skeletons, offline banner, 42/42 Vitest |
 | M19 | Contract tests, integration & Playwright E2E | Dec 24 | `APPROVED` | `3e0498a` | API contracts, 42/42 Vitest, 7/7 Chrome E2E & 6 viewports (PG16/live E2E blocked while Docker stopped) |
-| M20 | Production deployment & observability | Dec 24 | `AWAITING_REVIEW` | pending | Multi-stage Docker/Nginx, prod Compose, `/ready`, `/metrics`, headers, log redaction, runbook |
-| M21 | 50-client load testing & reconnect validation | Dec 24 | `NOT_STARTED` | — | P50/P95/P99/max < 1s, 0 missing/dupes |
+| M20 | Production deployment & observability | Dec 24 | `APPROVED` | `866553e` | Multi-stage Docker/Nginx, prod Compose, `/ready`, `/metrics`, headers, log redaction, runbook |
+| M21 | 50-client load testing & reconnect validation | Dec 24 | `AWAITING_REVIEW` | pending | 5/5 in-process 50-client WS scenarios + 1,284.5 RPS HTTP pass; live PG16 run blocked (Docker stopped) |
 
 ### Optional Bonus & Finalization (M22–M27)
 

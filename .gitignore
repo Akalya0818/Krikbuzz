@@ -23,6 +23,8 @@ dist-ssr/
 *.local
 *.tsbuildinfo
 coverage/
+frontend/test-results/
+frontend/playwright-report/
 
 # IDE / OS
 .vscode/

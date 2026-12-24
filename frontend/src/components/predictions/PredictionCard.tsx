@@ -208,7 +208,7 @@ export function PredictionCard({
           <p className="text-[var(--kb-text-sm)] text-[var(--kb-text-secondary)]">
             Sign in with a fan account to lock in over predictions and earn leaderboard points.
           </p>
-          <Button variant="primary" size="sm" onClick={onOpenAuth}>
+          <Button variant="primary" size="sm" onClick={onOpenAuth} className="whitespace-nowrap shrink-0">
             Sign in to predict
           </Button>
         </div>

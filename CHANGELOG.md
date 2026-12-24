@@ -2,6 +2,15 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.19.0] — 2026-12-24 (Module 19)
+### Added
+- Backend API contract test suite (`backend/tests/test_api_contracts.py`) verifying OpenAPI routes for all mandatory endpoints, `/api/health` + `X-Request-ID`, Bearer `401` + `WWW-Authenticate` enforcement, strict Pydantic `extra="forbid"` `422` validation, and query/path bounds.
+- Playwright E2E infrastructure (`frontend/playwright.config.ts`, `frontend/e2e/krikbuzz.spec.ts`, `@playwright/test` devDependency using installed Google Chrome `channel: "chrome"`, `test:e2e` npm script) covering Journeys A–F and all 6 mandatory viewports (`360px`, `390px`, `768px`, `1024px`, `1440px`, `1920px`) with PNG screenshot artifacts.
+- Excluded `e2e/**` from Vitest in `frontend/vite.config.ts` and ignored `frontend/test-results/` and `frontend/playwright-report/` in `.gitignore`.
+### Fixed
+- Visual polish discovered by real Chrome screenshots: `flex-wrap` on `ChatPanel` header so `"Fan Chat"` never truncates at `360px`, and `whitespace-nowrap shrink-0` on `Sign in to predict` / `Sign in to chat` CTA buttons so they stay single-line on desktop.
+- Added deterministic `waitFor` before accessing `MockWebSocket.instances[0]` in `MatchCentre.test.tsx`.
+
 ## [0.18.0] — 2026-12-24 (Module 18)
 ### Added
 - `Skeleton` primitive (`frontend/src/components/ui/Skeleton.tsx`) respecting `prefers-reduced-motion`, used for initial loading layouts on `MatchesPage` and `MatchCentrePage`.

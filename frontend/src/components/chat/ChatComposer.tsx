@@ -30,7 +30,7 @@ export function ChatComposer({
         <p className="text-[var(--kb-text-xs)] text-[var(--kb-text-secondary)]">
           Sign in to post moderated messages in live fan chat.
         </p>
-        <Button variant="primary" size="sm" onClick={onOpenAuth}>
+        <Button variant="primary" size="sm" onClick={onOpenAuth} className="whitespace-nowrap shrink-0">
           Sign in to chat
         </Button>
       </div>

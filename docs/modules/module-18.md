@@ -1,6 +1,6 @@
 # Module 18 — Accessibility, Loading, Error & Connection States
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED` (commit `0aeef79`)  
 **Target Date:** Dec 23, 2026  
 
 ## 1. Objective

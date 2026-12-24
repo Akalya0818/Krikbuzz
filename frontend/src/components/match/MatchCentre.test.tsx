@@ -499,6 +499,9 @@ describe("useMatchSocket and MatchCentrePage live integration", () => {
     expect(screen.getByText("24")).toBeInTheDocument();
 
     // Open socket and emit seq 11 updating scoreboard to 30/1!
+    await waitFor(() => {
+      expect(MockWebSocket.instances.length).toBeGreaterThanOrEqual(1);
+    });
     const ws = MockWebSocket.instances[0];
     act(() => {
       ws.open();

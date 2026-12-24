@@ -143,9 +143,9 @@ export function ChatPanel({ matchId, incomingMessages, onOpenAuth }: ChatPanelPr
     <Card className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <SignalIcon className="h-5 w-5 text-[var(--kb-accent-secondary)] shrink-0" />
-            <h3 className="text-[var(--kb-text-h2)] font-semibold text-[var(--kb-text-primary)] truncate">
+            <h3 className="text-[var(--kb-text-h2)] font-semibold text-[var(--kb-text-primary)] whitespace-nowrap">
               Fan Chat
             </h3>
             <Badge variant="completed">AI Moderated</Badge>

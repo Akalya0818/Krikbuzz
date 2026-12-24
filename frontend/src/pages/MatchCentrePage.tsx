@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AICommentaryPanel } from "../components/ai/AICommentaryPanel";
+import { AskTheMatchPanel } from "../components/ai/AskTheMatchPanel";
+import { InningsSummaryPanel } from "../components/ai/InningsSummaryPanel";
 import { ChatPanel } from "../components/chat/ChatPanel";
 import { SectionHeading } from "../components/layout/SectionHeading";
 import { PageContainer } from "../components/layout/PageContainer";
@@ -21,6 +24,7 @@ import { useMatchSocket } from "../hooks/useMatchSocket";
 import { ApiError, fetchLeaderboard, fetchMatchDetail } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import type { AppRoute } from "../lib/router";
+import type { CommentaryWsEvent } from "../types/ai";
 import type { ChatMessageItem, LeaderboardEntry } from "../types/engagement";
 import type { BallEvent, MatchDetailResponse } from "../types/match";
 
@@ -32,6 +36,7 @@ export interface MatchCentrePageProps {
 
 const MAX_RECENT_BALLS = 18;
 const MAX_WS_CHAT_BUFFER = 100;
+const MAX_WS_COMMENTARY_BUFFER = 100;
 
 export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentrePageProps) {
   const { user } = useAuth();
@@ -45,6 +50,7 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
 
   // Fan engagement state (M16) — updated via the single shared MatchCentre WebSocket.
   const [incomingChat, setIncomingChat] = useState<ChatMessageItem[]>([]);
+  const [incomingCommentary, setIncomingCommentary] = useState<CommentaryWsEvent[]>([]);
   const [predictionRefreshTick, setPredictionRefreshTick] = useState(0);
   const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(true);
@@ -213,6 +219,21 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
     });
   }, []);
 
+  const handleCommentaryEvent = useCallback((ev: CommentaryWsEvent) => {
+    setIncomingCommentary((prev) => {
+      const idx = prev.findIndex((item) => item.seq === ev.seq);
+      if (idx !== -1) {
+        const existing = prev[idx];
+        if (existing.source === "ai" && ev.source !== "ai") return prev;
+        if (existing.source === ev.source && existing.text === ev.text) return prev;
+        const copy = [...prev];
+        copy[idx] = ev;
+        return copy;
+      }
+      return [...prev, ev].slice(-MAX_WS_COMMENTARY_BUFFER);
+    });
+  }, []);
+
   const handlePredictionSettled = useCallback(() => {
     setPredictionRefreshTick((n) => n + 1);
   }, []);
@@ -229,6 +250,7 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
     onBallEvent: handleBallEvent,
     onGapDetected: handleGapDetected,
     onChatMessage: handleChatMessage,
+    onCommentaryEvent: handleCommentaryEvent,
     onPredictionSettled: handlePredictionSettled,
     onLeaderboardEvent: handleLeaderboardEvent,
   });
@@ -343,6 +365,28 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
           )}
         </>
       )}
+
+      <section aria-label="AI match insights" className="flex flex-col gap-5 pt-2">
+        <SectionHeading
+          eyebrow="Grounded AI"
+          title="AI Commentary, Ask the Match & Innings Summary"
+          description="Fact-checked commentary, evidence-backed Q&A, and 3-highlight innings recaps."
+        />
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="xl:col-span-6">
+            <AICommentaryPanel matchId={match.id} incomingEvents={incomingCommentary} />
+          </div>
+          <div className="flex flex-col gap-6 xl:col-span-6">
+            <AskTheMatchPanel matchId={match.id} />
+            <InningsSummaryPanel
+              matchId={match.id}
+              cycle={match.cycle}
+              innings={match.innings}
+            />
+          </div>
+        </div>
+      </section>
 
       <section aria-label="Fan engagement" className="flex flex-col gap-5 pt-2">
         <SectionHeading

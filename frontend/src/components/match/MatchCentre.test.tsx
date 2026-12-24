@@ -468,6 +468,12 @@ describe("useMatchSocket and MatchCentrePage live integration", () => {
   it("loads match, applies live ball event, switches innings, and handles 404", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
+      if (url.includes("/commentary")) {
+        return new Response(JSON.stringify({ matchId: "demo", commentary: [] }), { status: 200 });
+      }
+      if (url.includes("/summaries")) {
+        return new Response(JSON.stringify({ matchId: "demo", summaries: [] }), { status: 200 });
+      }
       if (url.includes("/leaderboard")) {
         return new Response(
           JSON.stringify({ matchId: "demo", rankingMode: "sequential_tiebreak", entries: [] }),
@@ -525,6 +531,12 @@ describe("useMatchSocket and MatchCentrePage live integration", () => {
   it("renders Match not found state on 404", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
+      if (url.includes("/commentary")) {
+        return new Response(JSON.stringify({ matchId: "demo", commentary: [] }), { status: 200 });
+      }
+      if (url.includes("/summaries")) {
+        return new Response(JSON.stringify({ matchId: "demo", summaries: [] }), { status: 200 });
+      }
       if (url.includes("/leaderboard")) {
         return new Response(
           JSON.stringify({ matchId: "missing", rankingMode: "sequential_tiebreak", entries: [] }),

@@ -2,6 +2,16 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.17.0] — 2026-12-24 (Module 17)
+### Added
+- Typed AI API and WebSocket contracts (`frontend/src/types/ai.ts`) and client helpers in `frontend/src/lib/api.ts` for M11 (`GET /api/matches/:id/commentary?limit=50`), M12 (`POST /api/matches/:id/ask`), and M13 (`GET /api/matches/:id/summaries`, `POST /api/matches/:id/innings/:inningsNo/summary`).
+- Extended single shared `useMatchSocket` hook with `onCommentaryEvent` callback without mutating the ball-only `lastSeqRef` cursor.
+- AI Live Commentary UI (`AICommentaryPanel`, `CommentaryTimeline`, `CommentaryItem`) with chronological `seq` ordering, `AI` vs `Template` source badges, idempotent merging (never downgrades `ai` back to `template`), template-only honest notice, and empty/error states.
+- Ask the Match UI (`AskTheMatchPanel`, `AskQuestionForm`, `AskAnswer`) with empty/max-300 validation, duplicate-submit prevention, plain-text safe rendering, `Verified`/`Unverified`/`Unavailable` badges, compact backend-supplied evidence chips, and honest `503`/`422`/`404` handling.
+- AI Innings Summary UI (`InningsSummaryPanel`, `InningsSummaryCard`, `SummaryHighlight`) displaying backend-persisted summaries (zero auto LLM calls on load), innings tabs, exact 3 highlights, `AI Summary` vs `Template Fallback` labeling, and explicit `Generate Inn N Summary` button for completed innings.
+- Integrated into `MatchCentrePage` alongside existing scorecards and engagement panels; updated footer in `AppShell.tsx`.
+- Comprehensive M17 tests (`frontend/src/components/ai/AIFeatures.test.tsx`); **5/5 files, 35/35 Vitest passing**, clean `tsc -b && vite build`, `DIST_SECRET_SCAN_CLEAN`, and live Docker API smoke tests passed.
+
 ## [0.16.0] — 2026-12-24 (Module 16)
 ### Added
 - Frontend authentication context & accessible dialog (`frontend/src/lib/auth.tsx`, `frontend/src/components/auth/AuthModal.tsx`) wired to `POST /api/auth/signup`, `POST /api/auth/login`, and `GET /api/auth/me` with `localStorage` session verification and safe header `authSlot` in `AppShell`.

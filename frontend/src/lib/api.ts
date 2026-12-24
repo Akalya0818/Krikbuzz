@@ -1,4 +1,10 @@
 import type {
+  AskResponse,
+  CommentaryListResponse,
+  InningsSummaryListResponse,
+  InningsSummaryResponse,
+} from "../types/ai";
+import type {
   AuthResponse,
   AuthUser,
   ChatHistoryResponse,
@@ -231,4 +237,72 @@ export async function postChatMessage(
     body: { text },
     token,
   });
+}
+
+// --- AI Commentary, Ask the Match & Innings Summaries (M11 / M12 / M13) ---
+
+export async function fetchMatchCommentary(
+  matchId: string,
+  limit = 50,
+  signal?: AbortSignal,
+): Promise<CommentaryListResponse> {
+  const encoded = encodeURIComponent(matchId);
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+  const data = await fetchJson<CommentaryListResponse>(
+    `/api/matches/${encoded}/commentary?limit=${safeLimit}`,
+    { signal },
+  );
+  if (!data || !Array.isArray(data.commentary)) {
+    throw new ApiError(502, "Malformed commentary response payload.");
+  }
+  return data;
+}
+
+export async function askMatchQuestion(
+  matchId: string,
+  question: string,
+  signal?: AbortSignal,
+): Promise<AskResponse> {
+  const encoded = encodeURIComponent(matchId);
+  const data = await fetchJson<AskResponse>(`/api/matches/${encoded}/ask`, {
+    method: "POST",
+    body: { question },
+    signal,
+  });
+  if (!data || typeof data.answer !== "string") {
+    throw new ApiError(502, "Malformed Ask the Match response payload.");
+  }
+  return data;
+}
+
+export async function fetchMatchSummaries(
+  matchId: string,
+  signal?: AbortSignal,
+): Promise<InningsSummaryListResponse> {
+  const encoded = encodeURIComponent(matchId);
+  const data = await fetchJson<InningsSummaryListResponse>(`/api/matches/${encoded}/summaries`, {
+    signal,
+  });
+  if (!data || !Array.isArray(data.summaries)) {
+    throw new ApiError(502, "Malformed innings summaries response payload.");
+  }
+  return data;
+}
+
+export async function generateInningsSummary(
+  matchId: string,
+  inningsNo: 1 | 2,
+  cycle?: number,
+  signal?: AbortSignal,
+): Promise<InningsSummaryResponse> {
+  const encoded = encodeURIComponent(matchId);
+  const body = cycle !== undefined ? { cycle } : {};
+  const data = await fetchJson<InningsSummaryResponse>(
+    `/api/matches/${encoded}/innings/${inningsNo}/summary`,
+    { method: "POST", body, signal },
+  );
+  if (!data || !Array.isArray(data.highlights)) {
+    throw new ApiError(502, "Malformed innings summary response payload.");
+  }
+  return data;
 }

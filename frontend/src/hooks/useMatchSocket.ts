@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isValidBallEvent } from "../lib/api";
 import { clientEnv } from "../lib/env";
+import type { CommentaryWsEvent } from "../types/ai";
 import type {
   ChatMessageItem,
   LeaderboardWsEvent,
@@ -15,6 +16,7 @@ export interface UseMatchSocketOptions {
   onBallEvent: (event: BallEvent) => void;
   onGapDetected: (expectedSeq: number, receivedSeq: number) => Promise<number | null>;
   onChatMessage?: (message: ChatMessageItem) => void;
+  onCommentaryEvent?: (event: CommentaryWsEvent) => void;
   onPredictionSettled?: (event: PredictionSettledEvent) => void;
   onLeaderboardEvent?: (event: LeaderboardWsEvent) => void;
 }
@@ -28,6 +30,7 @@ export function useMatchSocket({
   onBallEvent,
   onGapDetected,
   onChatMessage,
+  onCommentaryEvent,
   onPredictionSettled,
   onLeaderboardEvent,
 }: UseMatchSocketOptions) {
@@ -41,6 +44,7 @@ export function useMatchSocket({
   const onBallRef = useRef(onBallEvent);
   const onGapRef = useRef(onGapDetected);
   const onChatRef = useRef(onChatMessage);
+  const onCommentaryRef = useRef(onCommentaryEvent);
   const onSettledRef = useRef(onPredictionSettled);
   const onLeaderboardRef = useRef(onLeaderboardEvent);
   const resyncingRef = useRef(false);
@@ -58,6 +62,10 @@ export function useMatchSocket({
   useEffect(() => {
     onChatRef.current = onChatMessage;
   }, [onChatMessage]);
+
+  useEffect(() => {
+    onCommentaryRef.current = onCommentaryEvent;
+  }, [onCommentaryEvent]);
 
   useEffect(() => {
     onSettledRef.current = onPredictionSettled;
@@ -147,6 +155,20 @@ export function useMatchSocket({
             (msg as ChatMessageItem).matchId === matchId
           ) {
             onChatRef.current?.(msg as ChatMessageItem);
+          }
+          return;
+        }
+        if (msgType === "commentary") {
+          const ev = parsed as Partial<CommentaryWsEvent>;
+          if (
+            ev.matchId === matchId &&
+            typeof ev.seq === "number" &&
+            Number.isInteger(ev.seq) &&
+            ev.seq >= 1 &&
+            typeof ev.text === "string" &&
+            (ev.source === "ai" || ev.source === "template")
+          ) {
+            onCommentaryRef.current?.(ev as CommentaryWsEvent);
           }
           return;
         }

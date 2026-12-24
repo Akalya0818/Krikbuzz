@@ -177,7 +177,7 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
             Krikbuzz Live — Real-time cricket match centre with grounded AI.
           </p>
           <p className="text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            India AI Open 2026 · Web Push Match Alerts (Module 24)
+            India AI Open 2026 · Voice Ask the Match (Module 25)
           </p>
         </PageContainer>
       </footer>

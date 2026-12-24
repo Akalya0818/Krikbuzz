@@ -2,6 +2,13 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.25.0] — 2026-12-24 (Module 25)
+### Added
+- Browser-native speech recognition hook (`frontend/src/hooks/useSpeechRecognition.ts`) supporting explicit user-triggered capture (`idle`/`listening`/`transcript_ready`/`unsupported`/`permission_denied`/`error`), interim vs final transcript separation, 300-char safety trim, discard/edit flow, and automatic abort on match switch/unmount.
+- Browser-native speech synthesis hook (`frontend/src/hooks/useSpeechSynthesis.ts`) with explicit `Read Answer Aloud` / `Stop Speech` controls, cancelling previous speech before new playback and on unmount/match switch.
+- Integrated optional voice controls into `AskQuestionForm.tsx`, `AskAnswer.tsx`, and `AskTheMatchPanel.tsx` preserving the exact M12 `POST /api/matches/{matchId}/ask` contract, never auto-submitting interim transcripts, never auto-speaking answers, speaking **only** verified+supported backend `answer` text, and disclosing honest browser speech privacy limitations.
+- Comprehensive mocked speech API test suite (`frontend/src/components/ai/VoiceAsk.test.tsx`); **9/9 files, 58/58 Vitest passing**, clean `tsc -b && vite build`.
+
 ## [0.24.0] — 2026-12-24 (Module 24)
 ### Added
 - Normalized Web Push persistence models (`PushSubscription`, `NotificationPreference`, `NotificationJob`) in `backend/app/db/models.py` and reversible Alembic migration `m24_push_notifications.py`.

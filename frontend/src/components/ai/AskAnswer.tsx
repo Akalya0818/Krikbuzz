@@ -1,8 +1,12 @@
+import { useEffect } from "react";
+import { useSpeechSynthesis } from "../../hooks/useSpeechSynthesis";
 import type { AskResponse } from "../../types/ai";
 import { Badge } from "../ui/Badge";
+import { Button } from "../ui/Button";
 import { AlertIcon, CheckCircleIcon } from "../ui/Icons";
 
 export interface AskAnswerProps {
+  matchId?: string;
   question: string;
   response: AskResponse;
 }
@@ -50,8 +54,16 @@ function readEvidenceRows(evidence: Record<string, unknown>): Array<{ label: str
   return rows.slice(0, 6);
 }
 
-export function AskAnswer({ question, response }: AskAnswerProps) {
+export function AskAnswer({ matchId, question, response }: AskAnswerProps) {
   const evidenceRows = readEvidenceRows(response.evidence);
+  const tts = useSpeechSynthesis();
+  const canSpeak = tts.supported && response.verified && response.supported;
+
+  // Cancel any active playback when match or returned answer changes.
+  useEffect(() => {
+    tts.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId, response.answer]);
 
   return (
     <div
@@ -84,6 +96,32 @@ export function AskAnswer({ question, response }: AskAnswerProps) {
       <p className="text-[var(--kb-text-sm)] leading-relaxed text-[var(--kb-text-primary)] whitespace-pre-wrap">
         {response.answer}
       </p>
+
+      {canSpeak && (
+        <div className="flex flex-wrap items-center gap-2">
+          {tts.speaking ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={tts.stop}
+              aria-label="Stop reading answer"
+            >
+              Stop Speech
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => tts.speak(response.answer)}
+              aria-label="Read answer aloud"
+            >
+              Read Answer Aloud
+            </Button>
+          )}
+        </div>
+      )}
 
       {evidenceRows.length > 0 && (
         <div className="flex flex-wrap gap-2 border-t border-[var(--kb-border)] pt-3">

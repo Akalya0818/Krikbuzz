@@ -105,7 +105,7 @@ export function AskTheMatchPanel({ matchId }: AskTheMatchPanelProps) {
         </div>
       </div>
 
-      <AskQuestionForm loading={loading} onAsk={handleAsk} />
+      <AskQuestionForm matchId={matchId} loading={loading} onAsk={handleAsk} />
 
       {error && (
         <div
@@ -122,7 +122,13 @@ export function AskTheMatchPanel({ matchId }: AskTheMatchPanelProps) {
         </div>
       )}
 
-      {lastResult && <AskAnswer question={lastResult.question} response={lastResult.response} />}
+      {lastResult && (
+        <AskAnswer
+          matchId={matchId}
+          question={lastResult.question}
+          response={lastResult.response}
+        />
+      )}
     </Card>
   );
 }

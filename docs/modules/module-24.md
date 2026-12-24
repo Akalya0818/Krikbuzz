@@ -1,6 +1,6 @@
 # Module 24 — Web Push Notifications & Match Alerts
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED` (commit `915594c`)  
 **Target Date:** Dec 25, 2026 *(optional bonus module)*  
 
 ## 1. Architecture & Security

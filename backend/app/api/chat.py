@@ -11,7 +11,10 @@ from app.db.session import get_db
 from app.schemas.chat import ChatCreateRequest, ChatHistoryResponse, ChatMessageItem
 from app.services.chat import (
     ChatMatchNotFoundError,
+    ChatModerationRejectedError,
+    ChatModerationUnavailableError,
     ChatRateLimitError,
+    fail_closed_moderation_seam,
     get_match_chat_history,
     post_chat_message,
 )
@@ -31,13 +34,16 @@ def create_chat_message(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> ChatMessageItem:
-    """Post a rate-limited fan chat message (5 msg / 10s per user per match)."""
+    """Post a moderated, rate-limited fan chat message (5 msg / 10s per user per match)."""
+    moderator = getattr(request.app.state, "chat_moderator", None)
+    hook = moderator.moderate if moderator is not None else fail_closed_moderation_seam
     try:
         item = post_chat_message(
             db,
             match_id=match_id,
             user=current_user,
             text_content=payload.text,
+            moderation_hook=hook,
         )
     except ChatMatchNotFoundError as exc:
         raise HTTPException(
@@ -50,8 +56,18 @@ def create_chat_message(
             detail=str(exc),
             headers={"Retry-After": str(exc.retry_after_seconds)},
         ) from exc
+    except ChatModerationRejectedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+    except ChatModerationUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
 
-    # Wake outbox dispatcher strictly after DB commit.
+    # Wake outbox dispatcher strictly after approved DB commit.
     dispatcher = getattr(request.app.state, "outbox_dispatcher", None)
     if dispatcher is not None:
         dispatcher.notify()

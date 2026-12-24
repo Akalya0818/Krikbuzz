@@ -2,6 +2,13 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.10.0] — 2026-12-24 (Module 10)
+### Added
+- Provider-agnostic LLM abstraction (`app/ai/provider.py`) with Python 3.13 generic `LLMProvider` protocol, strict JSON + Pydantic validation, timeouts, bounded transient retries, token/latency metrics, `GroqProvider`, `GeminiProvider` (key sent in `x-goog-api-key` header, never URL), and test-only `FakeLLMProvider` (forbidden in `production`). Reuses pinned `httpx==0.28.1` with zero new dependencies.
+- Fail-closed AI chat moderation (`app/ai/moderation.py`) with strict `ModerationOutput` decision/category consistency validation, prompt-injection JSON delimiting, and structured metric logs.
+- Two-short-transaction boundary in `services/chat.py`: Tx 1 verifies match & advisory-locked 5/10s rate limit before releasing locks and calling the LLM (zero DB connections held over HTTP; 6th send returns `429` with `0` LLM calls); Tx 2 re-verifies rate limit, persists `rejected` with zero outbox row (`422`), or atomically persists `approved` + `ws_outbox` (`201`). Missing keys, timeouts, outages, malformed JSON, and invalid schemas fail closed (`503`, zero DB rows).
+- Live provider benchmark CLI (`tests/benchmark_llm_moderation.py`, live run **pending** local API keys) and full test suite (`tests/test_ai_moderation.py`).
+
 ## [0.9.0] — 2026-12-24 (Module 09)
 ### Added
 - `POST /api/matches/{match_id}/chat` (Bearer auth, strict `extra="forbid"`, trim `1..500`, rejects null bytes / invalid control chars, plain-text storage, `ModerationHook` deferral seam marking `moderation_status='pending'` / `moderation_reason='m09_unmoderated_deferred_to_m10'`) and public `GET /api/matches/{match_id}/chat?limit=50` (`1..200`, ascending chronological order, `Cache-Control: no-store`, zero private fields).

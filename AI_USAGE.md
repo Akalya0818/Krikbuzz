@@ -105,3 +105,16 @@ Honest log of where AI assistance is used during development, how outputs are ve
   - Verified live `chat_messages` schema via `psql \d chat_messages` (zero migration needed).
   - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`55 passed, 1 warning` in `34.58s`**.
   - Rebuilt `krikbuzz-backend` cleanly (`67.71 MiB`), ran live HTTP + WS mixed-event + `429` + `EXPLAIN ANALYZE` smoke test against `demo` with full cleanup.
+
+## Module 10 — LLM Abstraction & AI Moderation (2026-12-24)
+
+- **AI Assistance Used:**
+  - Authored `app/ai/__init__.py`, `app/ai/provider.py`, `app/ai/moderation.py`, `tests/test_ai_moderation.py`, `tests/benchmark_llm_moderation.py`, and upgraded `services/chat.py` to two short DB transactions around the LLM HTTP call.
+- **Issues Caught & Fixed During Verification:**
+  - Ruff `UP046`/`UP047` flagged old `Generic[TModel]` syntax → upgraded to Python 3.13 PEP 695 generic syntax.
+  - `test_chat.py::test_transaction_rollback_and_poison_isolation` expected raw `"simulated failure"` string → updated to expect fail-closed `ChatModerationUnavailableError` (proving unexpected hook failures fail closed).
+- **Honest Live Benchmark Status:**
+  - Neither `GROQ_API_KEY` nor `GEMINI_API_KEY` was present locally; live provider benchmark is **PENDING** and clearly separated from `httpx.MockTransport` and `FakeLLMProvider` tests. Zero benchmark metrics were fabricated.
+- **Verification Performed:**
+  - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`60 passed, 1 warning` in `32.71s`**.
+  - Rebuilt `krikbuzz-backend` cleanly (`71.76 MiB`), verified live fail-closed HTTP `503` (0 rows written, 0 unmoderated chat broadcast, live ball `seq=1947` unaffected).

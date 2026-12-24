@@ -81,7 +81,11 @@
   - Returns **`201 Created`** with `{ "id", "matchId", "userId", "name", "text", "createdAt" }` (no email/password/token).
   - Rate limit: **5 messages / 10 seconds** rolling window per authenticated user per match → **HTTP `429`** with `Retry-After` header (PostgreSQL advisory-lock + `func.now()` backed).
   - Unknown match → **`404`**. Invalid/empty/oversized/control-char/extra-field payload → **`422`**.
-  - **Module 09 vs 10 moderation note:** AI abuse moderation is **NOT** implemented in M09 (messages are stored honestly as `moderation_status='pending'`, `moderation_reason='m09_unmoderated_deferred_to_m10'`). M10 will replace the moderation seam with fail-closed AI moderation (**HTTP `422`** abusive, **HTTP `503`** provider outage).
+  - **Module 10 fail-closed AI moderation:** Messages are moderated via `LLMProvider` (Groq/Gemini abstraction, strict JSON + Pydantic `ModerationOutput`, timeouts, bounded retries) **before** creating any publishable outbox row:
+    - Clean → persisted `moderation_status='approved'`, inserted into `ws_outbox`, broadcast on WS, returns **`201`**.
+    - Abusive/harassing/threatening/slur/spam → persisted `moderation_status='rejected'`, **zero `ws_outbox` row**, never broadcast, hidden from history, returns **`422`**.
+    - Provider timeout, outage, missing API key, malformed JSON, or invalid schema → **fail closed**, writes **zero** DB/outbox rows, returns **`503`**.
+    - Rate limit (`429`) is checked **before** calling the LLM to avoid wasting tokens.
 - `GET /api/matches/:id/chat?limit=50` (Public; `404` unknown match; `Cache-Control: no-store`)
   - `limit`: integer `1..200` (default `50`; out-of-range returns `422`).
   - Returns `{"matchId": "...", "messages": [...]}` — latest `limit` non-rejected messages reversed into **ascending chronological order**; zero private fields.

@@ -32,14 +32,21 @@ class ChatRateLimitError(RuntimeError):
         self.retry_after_seconds = max(1, int(retry_after_seconds))
 
 
+class ChatModerationRejectedError(RuntimeError):
+    """Raised when AI moderation rejects an abusive message (HTTP 422)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class ChatModerationUnavailableError(RuntimeError):
+    """Raised on provider outage, timeout, or invalid structured output (HTTP 503)."""
+
+
 @dataclass(frozen=True, slots=True)
 class ModerationDecision:
-    """Clean seam for Module 10 AI moderation.
-
-    NOTE (M09): AI moderation is NOT implemented yet. M09 stores messages with
-    status='pending' and reason='m09_unmoderated_deferred_to_m10' to satisfy
-    the M02 CHECK constraint honestly without claiming AI moderation ran.
-    """
+    """Result returned by a ModerationHook (status='approved' or 'rejected' in M10+)."""
 
     status: str
     reason: str | None
@@ -48,9 +55,11 @@ class ModerationDecision:
 ModerationHook = Callable[[str], ModerationDecision]
 
 
-def default_m09_moderation_seam(_text: str) -> ModerationDecision:
-    """No-op deferral seam for M09; M10 replaces this with fail-closed AI moderation."""
-    return ModerationDecision(status="pending", reason="m09_unmoderated_deferred_to_m10")
+def fail_closed_moderation_seam(_text: str) -> ModerationDecision:
+    """Default fail-closed hook if no moderator is wired (never approves unmoderated text)."""
+    raise ChatModerationUnavailableError(
+        "Chat moderation is temporarily unavailable. Please try again."
+    )
 
 
 def compute_chat_rate_limit_lock_key(match_id: str, user_id: UUID) -> int:
@@ -73,67 +82,120 @@ def _to_chat_message_item(msg: ChatMessage, display_name: str) -> ChatMessageIte
     )
 
 
+def _enforce_rate_limit_in_tx(
+    db: Session,
+    *,
+    match_id: str,
+    user_id: UUID,
+    rate_limit_max: int,
+    rate_limit_window_seconds: int,
+) -> None:
+    """Serialize on (match_id, user_id) and enforce rolling window using PG server time."""
+    lock_key = compute_chat_rate_limit_lock_key(match_id, user_id)
+    db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": lock_key})
+
+    db_now = db.execute(select(func.now())).scalar_one()
+    window_start = db_now - timedelta(seconds=rate_limit_window_seconds)
+    recent_timestamps = (
+        db.execute(
+            select(ChatMessage.created_at)
+            .where(
+                ChatMessage.match_id == match_id,
+                ChatMessage.user_id == user_id,
+                ChatMessage.created_at > window_start,
+            )
+            .order_by(ChatMessage.created_at.asc())
+        )
+        .scalars()
+        .all()
+    )
+    if len(recent_timestamps) >= rate_limit_max:
+        oldest = recent_timestamps[len(recent_timestamps) - rate_limit_max]
+        elapsed = (db_now - oldest).total_seconds()
+        remaining = max(1, math.ceil(rate_limit_window_seconds - elapsed))
+        raise ChatRateLimitError(retry_after_seconds=remaining)
+
+
 def post_chat_message(
     db: Session,
     *,
     match_id: str,
     user: User,
     text_content: str,
-    moderation_hook: ModerationHook = default_m09_moderation_seam,
+    moderation_hook: ModerationHook = fail_closed_moderation_seam,
     rate_limit_max: int = CHAT_RATE_LIMIT_MAX,
     rate_limit_window_seconds: int = CHAT_RATE_LIMIT_WINDOW_SECONDS,
 ) -> ChatMessageItem:
-    """Validate, rate-limit, persist message + outbox event in one atomic PG transaction."""
+    """Two short DB transactions around the external LLM call (no lock held over HTTP).
+
+    1. Tx 1: verify match (404) + advisory-locked sliding-window check (429, 0 LLM calls).
+    2. Outside DB tx: run fail-closed moderation hook (503 on error, zero DB rows).
+    3. Tx 2: re-verify rate limit under advisory lock, then:
+       - rejected -> persist moderation_status='rejected' (NO ws_outbox row), commit, raise 422.
+       - approved -> persist moderation_status='approved' + ws_outbox row atomically, commit.
+    """
+    # --- Tx 1: pre-check match + rate limit before spending any LLM tokens ---
     try:
-        # 1. Confirm match exists (404).
         match_exists = db.execute(select(Match.id).where(Match.id == match_id)).scalar_one_or_none()
         if match_exists is None:
             raise ChatMatchNotFoundError(f"Match '{match_id}' not found.")
 
-        # 2. Serialize concurrent sends for this (match_id, user_id) until tx ends.
-        lock_key = compute_chat_rate_limit_lock_key(match_id, user.id)
-        db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": lock_key})
-
-        # 3. Sliding-window count strictly using PostgreSQL server time.
-        db_now = db.execute(select(func.now())).scalar_one()
-        window_start = db_now - timedelta(seconds=rate_limit_window_seconds)
-        recent_timestamps = (
-            db.execute(
-                select(ChatMessage.created_at)
-                .where(
-                    ChatMessage.match_id == match_id,
-                    ChatMessage.user_id == user.id,
-                    ChatMessage.created_at > window_start,
-                )
-                .order_by(ChatMessage.created_at.asc())
-            )
-            .scalars()
-            .all()
+        _enforce_rate_limit_in_tx(
+            db,
+            match_id=match_id,
+            user_id=user.id,
+            rate_limit_max=rate_limit_max,
+            rate_limit_window_seconds=rate_limit_window_seconds,
         )
-        if len(recent_timestamps) >= rate_limit_max:
-            # Earliest timestamp inside the current window determines when a slot opens.
-            oldest = recent_timestamps[len(recent_timestamps) - rate_limit_max]
-            elapsed = (db_now - oldest).total_seconds()
-            remaining = max(1, math.ceil(rate_limit_window_seconds - elapsed))
-            raise ChatRateLimitError(retry_after_seconds=remaining)
+        # Release xact lock before external HTTP call so DB connections are never pinned.
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
-        # 4. Run moderation seam (M09 deferral placeholder; M10 enforces fail-closed AI).
+    # --- External moderation step (fail closed: any failure writes zero DB/outbox rows) ---
+    try:
         decision = moderation_hook(text_content)
+    except (ChatModerationUnavailableError, ChatModerationRejectedError):
+        raise
+    except Exception as exc:
+        raise ChatModerationUnavailableError(
+            "Chat moderation is temporarily unavailable. Please try again."
+        ) from exc
 
-        # 5. Persist plain-text chat message.
+    if decision.status not in ("approved", "rejected"):
+        raise ChatModerationUnavailableError(
+            "Chat moderation returned an invalid decision. Please try again."
+        )
+
+    # --- Tx 2: re-check rate limit & persist deterministically ---
+    try:
+        _enforce_rate_limit_in_tx(
+            db,
+            match_id=match_id,
+            user_id=user.id,
+            rate_limit_max=rate_limit_max,
+            rate_limit_window_seconds=rate_limit_window_seconds,
+        )
+
         msg = ChatMessage(
             match_id=match_id,
             user_id=user.id,
             text=text_content,
             moderation_status=decision.status,
-            moderation_reason=decision.reason,
+            moderation_reason=(decision.reason[:240] if decision.reason else None),
         )
         db.add(msg)
         db.flush()
 
-        item = _to_chat_message_item(msg, user.name)
+        if decision.status == "rejected":
+            # Persist audit record as 'rejected', NEVER insert a publishable ws_outbox event.
+            db.commit()
+            raise ChatModerationRejectedError(
+                "Message rejected by moderation for violating community guidelines."
+            )
 
-        # 6. Insert transactional outbox event (seq=NULL; never blocks ball ordering).
+        item = _to_chat_message_item(msg, user.name)
         db.execute(
             pg_insert(WSOutbox)
             .values(
@@ -148,9 +210,11 @@ def post_chat_message(
             )
             .on_conflict_do_nothing(index_elements=["idempotency_key"])
         )
-
         db.commit()
         return item
+    except ChatModerationRejectedError:
+        # Rejected record already committed intentionally; re-raise for HTTP 422.
+        raise
     except Exception:
         db.rollback()
         raise
@@ -178,6 +242,5 @@ def get_match_chat_history(
         .limit(limit)
     ).all()
 
-    # Reverse descending fetch so callers receive ascending chronological order.
     messages = [_to_chat_message_item(msg, display_name) for msg, display_name in reversed(rows)]
     return ChatHistoryResponse(matchId=match_id, messages=messages)

@@ -34,5 +34,9 @@
   - Rate limiting (`5` messages / `10s` per user per match → `429` + `Retry-After`) uses transaction-scoped PostgreSQL advisory locks (`pg_advisory_xact_lock` keyed on BLAKE2b hash of `match_id:user_id`) and PG server time (`func.now()`), surviving restarts and preventing concurrent bursts.
   - Messages are stored verbatim as plain text (no trusted HTML metadata; frontend must render as React text nodes to prevent XSS). Public history and WS payloads never expose `email`, `password_hash`, tokens, or `moderation_reason`.
   - **Explicit M09 limitation:** AI abuse moderation is **not** implemented yet; M09 persists `moderation_status='pending'`, `moderation_reason='m09_unmoderated_deferred_to_m10'` via a clean `ModerationHook` seam.
-- **M10 (Planned):** Fail-closed AI moderation replacing the M09 seam (`422` abusive, `503` outage; never broadcasts unmoderated text).
+- **M10 (LLM Abstraction & Fail-Closed AI Moderation):**
+  - `app/ai/provider.py` passes Gemini API keys strictly via `x-goog-api-key` header (never URL query strings) and Groq keys via `Authorization: Bearer` header; keys are never logged or leaked in errors.
+  - `LLM_PROVIDER=fake` is forbidden in `APP_ENV=production`. Missing API keys on `groq`/`gemini` fail closed with HTTP **`503`** (never silently approving unmoderated chat).
+  - Prompt-injection hygiene: untrusted chat text is serialized as a JSON payload (`{"message": "..."}`) with explicit system instructions to ignore embedded directives.
+  - Two-short-transaction boundary: Tx 1 checks match (`404`) + advisory-locked rate limit (`429`, **0 LLM calls**); external HTTP call runs outside DB locks; Tx 2 re-verifies rate limit, persists `rejected` with **zero** outbox row (`422`), or atomically persists `approved` + `ws_outbox` (`201`). Rejected attempts still count toward the 5/10s cap to prevent LLM token-burn spam.
 - **M12:** Typed read-only evidence tools, prompt-injection defense, numeric grounding validator.

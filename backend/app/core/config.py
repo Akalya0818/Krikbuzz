@@ -66,6 +66,14 @@ class Settings(BaseSettings):
     outbox_poll_interval_seconds: float = Field(default=0.25, ge=0.05, le=0.5)
     outbox_advisory_lock_key: int = 202612210007
 
+    # AI / LLM provider (M10+; production forbids 'fake', missing keys fail closed with HTTP 503)
+    llm_provider: Literal["groq", "gemini", "fake"] = "groq"
+    llm_model: str | None = None
+    llm_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
+    llm_max_retries: int = Field(default=1, ge=0, le=3)
+    gemini_api_key: str | None = None
+    groq_api_key: str | None = None
+
     @field_validator("cors_origins", "ws_allowed_origins")
     @classmethod
     def validate_origins_not_empty(cls, value: str) -> str:
@@ -74,7 +82,15 @@ class Settings(BaseSettings):
             raise ValueError("At least one explicit origin must be configured.")
         return ",".join(origins)
 
-    @field_validator("admin_email", "admin_password", "outbox_match_id", mode="before")
+    @field_validator(
+        "admin_email",
+        "admin_password",
+        "outbox_match_id",
+        "llm_model",
+        "gemini_api_key",
+        "groq_api_key",
+        mode="before",
+    )
     @classmethod
     def blank_str_to_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
@@ -111,6 +127,8 @@ class Settings(BaseSettings):
                 raise ValueError("Placeholder JWT_SECRET is forbidden in production.")
             if len(self.jwt_secret.encode("utf-8")) < 32:
                 raise ValueError("JWT_SECRET must be at least 32 bytes in production.")
+            if self.llm_provider == "fake":
+                raise ValueError("LLM_PROVIDER='fake' is forbidden in production.")
         return self
 
 

@@ -109,6 +109,9 @@ flowchart LR
 
 ## 6. AI Subsystems & Continuous Cost Model (2.5s Cadence)
 
+- **M10 AI Moderation Boundary (Two Short Transactions):**
+  - Chat moderation uses `app/ai/provider.py` (`LLMProvider` protocol with `GroqProvider`, `GeminiProvider`, and test-only `FakeLLMProvider`, using existing `httpx`) and `app/ai/moderation.py` (`AIChatModerator` + strict Pydantic `ModerationOutput`).
+  - `POST /api/matches/{id}/chat` runs **Tx 1** (match + `pg_advisory_xact_lock` rate limit, releasing lock before HTTP) → **external LLM moderation** (fail closed `503` on missing key/timeout/outage/malformed JSON/invalid schema, zero DB rows) → **Tx 2** (re-check rate limit, persist `rejected` without outbox `422`, or persist `approved` + `ws_outbox` atomically `201` with post-commit wake).
 - **Commentary micro-batching:** Target **6 deliveries/batch** with a **15-second max flush interval** (`34,560 / 6 = 5,760 batches/day`, `4.0 RPM`, `241,920 batches` over 42 days).
 - **Compact structured JSON:** ~410 input + ~195 output tokens/batch (thinking/reasoning disabled or minimized) ≈ **2.36M input / 1.12M output tokens per day**.
 - **Template vs AI separation:** Immediate factual placeholder tagged `source: "template"`; updated asynchronously by a separate `{ "type": "commentary", "seq": ..., "source": "ai", "text": "..." }` event once LLM output passes grounding validation.

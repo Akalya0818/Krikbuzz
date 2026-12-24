@@ -23,6 +23,7 @@ from app.realtime.outbox_dispatcher import BallOutboxDispatcher
 from app.schemas.chat import ChatCreateRequest
 from app.schemas.predictions import PredictionCreateRequest
 from app.services.chat import (
+    ChatModerationUnavailableError,
     ModerationDecision,
     post_chat_message,
 )
@@ -175,6 +176,7 @@ class TestChatLivePostgres:
             jwt_secret=TEST_JWT_SECRET,
             simulator_enabled=False,
             outbox_enabled=False,
+            llm_provider="fake",
         )
         app = create_app(settings)
 
@@ -263,13 +265,13 @@ class TestChatLivePostgres:
         assert d1["matchId"] == match_a
         assert "email" not in d1 and "password" not in d1 and "token" not in d1
 
-        # Verify honest M09 moderation deferral status in DB
+        # Verify M10 moderation status persisted as approved in DB
         with factory() as s:
             row = s.execute(
                 select(ChatMessage).where(ChatMessage.id == UUID(d1["id"]))
             ).scalar_one()
-            assert row.moderation_status == "pending"
-            assert row.moderation_reason == "m09_unmoderated_deferred_to_m10"
+            assert row.moderation_status == "approved"
+            assert row.moderation_reason is None
             outbox = s.execute(
                 select(WSOutbox).where(WSOutbox.idempotency_key == f"chat:{d1['id']}")
             ).scalar_one()
@@ -403,7 +405,13 @@ class TestChatLivePostgres:
             with factory() as s:
                 u = s.execute(select(User).where(User.id == users[1].id)).scalar_one()
                 try:
-                    post_chat_message(s, match_id=match_b, user=u, text_content=f"race-{i}")
+                    post_chat_message(
+                        s,
+                        match_id=match_b,
+                        user=u,
+                        text_content=f"race-{i}",
+                        moderation_hook=lambda _t: ModerationDecision("approved", None),
+                    )
                     return 201
                 except Exception as exc:
                     if exc.__class__.__name__ == "ChatRateLimitError":
@@ -423,7 +431,7 @@ class TestChatLivePostgres:
 
         with factory() as s:
             u = s.execute(select(User).where(User.id == users[0].id)).scalar_one()
-            with pytest.raises(RuntimeError, match="simulated failure"):
+            with pytest.raises(ChatModerationUnavailableError):
                 post_chat_message(
                     s, match_id=match_a, user=u, text_content="never saved", moderation_hook=boom
                 )
@@ -517,7 +525,11 @@ class TestChatLivePostgres:
             with factory() as s:
                 u = s.execute(select(User).where(User.id == users[0].id)).scalar_one()
                 msg = post_chat_message(
-                    s, match_id=match_a, user=u, text_content="Final ball hype!"
+                    s,
+                    match_id=match_a,
+                    user=u,
+                    text_content="Final ball hype!",
+                    moderation_hook=lambda _t: ModerationDecision("approved", None),
                 )
             await disp.dispatch_once()
             await asyncio.sleep(0.06)
@@ -557,7 +569,13 @@ class TestChatLivePostgres:
             # Send one more standalone chat event -> last_sent_seq MUST remain 6!
             with factory() as s:
                 u = s.execute(select(User).where(User.id == users[0].id)).scalar_one()
-                post_chat_message(s, match_id=match_a, user=u, text_content="After over chat")
+                post_chat_message(
+                    s,
+                    match_id=match_a,
+                    user=u,
+                    text_content="After over chat",
+                    moderation_hook=lambda _t: ModerationDecision("approved", None),
+                )
             await disp.dispatch_once()
             await asyncio.sleep(0.08)
             assert s1.last_sent_seq == 6

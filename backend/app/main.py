@@ -10,6 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+from app.ai.moderation import AIChatModerator
+from app.ai.provider import build_llm_provider
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.matches import router as matches_router
@@ -110,10 +112,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Krikbuzz Live API",
-        version="0.9.0",
+        version="0.10.0",
         lifespan=lifespan,
     )
     app.state.settings = cfg
+    llm_provider = build_llm_provider(cfg)
+    app.state.llm_provider = llm_provider
+    app.state.chat_moderator = AIChatModerator(
+        llm_provider,
+        timeout_seconds=cfg.llm_timeout_seconds,
+        max_retries=cfg.llm_max_retries,
+    )
 
     app.add_middleware(
         CORSMiddleware,

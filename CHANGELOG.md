@@ -2,6 +2,18 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.18.0] — 2026-12-24 (Module 18)
+### Added
+- `Skeleton` primitive (`frontend/src/components/ui/Skeleton.tsx`) respecting `prefers-reduced-motion`, used for initial loading layouts on `MatchesPage` and `MatchCentrePage`.
+- `useOnlineStatus` hook (`frontend/src/hooks/useOnlineStatus.ts`) and accessible offline status banner in `AppShell.tsx` (`role="status"`, `aria-live="polite"`).
+- `formatUserFacingError` helper (`frontend/src/lib/api.ts`) sanitizing raw network errors (`TypeError: Failed to fetch`) and HTTP status messages (`401`/`403`/`500`/`503`) without leaking internal traces.
+- Focus-trapping, `aria-invalid`, and trigger focus restoration on close inside `AuthModal.tsx` (`max-h-[90vh] overflow-y-auto` for short mobile viewports).
+- WAI-ARIA `ArrowLeft`/`ArrowRight`/`Home`/`End` keyboard navigation and roving `tabIndex` inside `InningsSelector.tsx`.
+- Polite `aria-live="polite"` status region wrapping `ConnectionStatusBadge.tsx`.
+- Non-destructive refresh behavior on `MatchesPage.tsx` (keeps valid cards visible during manual refresh and preserves them with an inline alert if refresh fails).
+- Explicit state reset (`incomingChat`, `incomingCommentary`, `recentBalls`) on `matchId` change in `MatchCentrePage.tsx`.
+- M18 accessibility & resilience test suite (`frontend/src/components/Resilience.test.tsx`); **6/6 files, 42/42 Vitest passing**, clean `tsc -b && vite build`.
+
 ## [0.17.0] — 2026-12-24 (Module 17)
 ### Added
 - Typed AI API and WebSocket contracts (`frontend/src/types/ai.ts`) and client helpers in `frontend/src/lib/api.ts` for M11 (`GET /api/matches/:id/commentary?limit=50`), M12 (`POST /api/matches/:id/ask`), and M13 (`GET /api/matches/:id/summaries`, `POST /api/matches/:id/innings/:inningsNo/summary`).

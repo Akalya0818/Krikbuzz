@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../lib/api";
+import { ApiError, formatUserFacingError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { cn } from "../../lib/cn";
 import { Button } from "../ui/Button";
@@ -22,25 +22,57 @@ export function AuthModal({ open, initialMode = "login", onClose }: AuthModalPro
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<"name" | "email" | "password" | null>(null);
 
   const titleId = useId();
   const emailId = useId();
   const nameId = useId();
   const passwordId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setMode(initialMode);
       setError(null);
-      window.setTimeout(() => emailInputRef.current?.focus(), 0);
+      setInvalidField(null);
+      const timer = window.setTimeout(() => emailInputRef.current?.focus(), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const prev = previousFocusRef.current;
+    previousFocusRef.current = null;
+    if (prev && typeof prev.focus === "function") {
+      prev.focus();
     }
   }, [open, initialMode]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -51,29 +83,35 @@ export function AuthModal({ open, initialMode = "login", onClose }: AuthModalPro
   const switchMode = (next: AuthModalMode) => {
     setMode(next);
     setError(null);
+    setInvalidField(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setInvalidField(null);
 
     const trimmedEmail = email.trim();
     const trimmedName = name.trim();
 
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setInvalidField("email");
       setError("Please enter a valid email address.");
       return;
     }
     if (mode === "signup") {
       if (trimmedName.length < 1) {
+        setInvalidField("name");
         setError("Display name is required.");
         return;
       }
       if (password.length < 8) {
+        setInvalidField("password");
         setError("Password must be at least 8 characters.");
         return;
       }
     } else if (password.length < 1) {
+      setInvalidField("password");
       setError("Please enter your password.");
       return;
     }
@@ -94,10 +132,10 @@ export function AuthModal({ open, initialMode = "login", onClose }: AuthModalPro
         } else if (mode === "signup" && err.status === 409) {
           setError("An account with this email already exists.");
         } else {
-          setError(err.message);
+          setError(formatUserFacingError(err));
         }
       } else {
-        setError("Unable to reach the authentication service. Please try again.");
+        setError(formatUserFacingError(err, "Unable to reach the authentication service."));
       }
     } finally {
       setSubmitting(false);
@@ -113,10 +151,11 @@ export function AuthModal({ open, initialMode = "login", onClose }: AuthModalPro
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md rounded-[var(--kb-radius-lg)] border border-[var(--kb-border-strong)] bg-[var(--kb-surface)] p-6 shadow-[var(--kb-shadow-md)]"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-[var(--kb-radius-lg)] border border-[var(--kb-border-strong)] bg-[var(--kb-surface)] p-6 shadow-[var(--kb-shadow-md)]"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -177,7 +216,11 @@ export function AuthModal({ open, initialMode = "login", onClose }: AuthModalPro
                 autoComplete="name"
                 maxLength={80}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                aria-invalid={invalidField === "name" || undefined}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (invalidField === "name") setInvalidField(null);
+                }}
                 placeholder="e.g. Aarav"
                 className="min-h-11 rounded-[var(--kb-radius-sm)] border border-[var(--kb-border-strong)] bg-[var(--kb-bg-secondary)] px-3 text-[var(--kb-text-sm)] text-[var(--kb-text-primary)] placeholder:text-[var(--kb-text-muted)]"
                 required
@@ -199,7 +242,11 @@ export function AuthModal({ open, initialMode = "login", onClose }: AuthModalPro
               autoComplete="email"
               maxLength={254}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={invalidField === "email" || undefined}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (invalidField === "email") setInvalidField(null);
+              }}
               placeholder="fan@example.com"
               className="min-h-11 rounded-[var(--kb-radius-sm)] border border-[var(--kb-border-strong)] bg-[var(--kb-bg-secondary)] px-3 text-[var(--kb-text-sm)] text-[var(--kb-text-primary)] placeholder:text-[var(--kb-text-muted)]"
               required
@@ -220,7 +267,11 @@ export function AuthModal({ open, initialMode = "login", onClose }: AuthModalPro
               minLength={mode === "signup" ? 8 : 1}
               maxLength={128}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={invalidField === "password" || undefined}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (invalidField === "password") setInvalidField(null);
+              }}
               placeholder={mode === "signup" ? "At least 8 characters" : "Enter your password"}
               className="min-h-11 rounded-[var(--kb-radius-sm)] border border-[var(--kb-border-strong)] bg-[var(--kb-bg-secondary)] px-3 text-[var(--kb-text-sm)] text-[var(--kb-text-primary)] placeholder:text-[var(--kb-text-muted)]"
               required

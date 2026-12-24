@@ -7,36 +7,48 @@ export interface ConnectionStatusBadgeProps {
 }
 
 export function ConnectionStatusBadge({ state }: ConnectionStatusBadgeProps) {
+  let content;
   switch (state) {
     case "connected":
-      return (
+      content = (
         <Badge variant="success" icon={<SignalIcon className="h-3.5 w-3.5" />}>
           Stream Connected
         </Badge>
       );
+      break;
     case "connecting":
-      return (
+      content = (
         <Badge variant="upcoming" icon={<ClockIcon className="h-3.5 w-3.5" />}>
           Connecting
         </Badge>
       );
+      break;
     case "reconnecting":
-      return (
+      content = (
         <Badge variant="warning" icon={<RefreshIcon className="h-3.5 w-3.5 animate-spin" />}>
           Reconnecting
         </Badge>
       );
+      break;
     case "resynchronizing":
-      return (
+      content = (
         <Badge variant="warning" icon={<RefreshIcon className="h-3.5 w-3.5 animate-spin" />}>
           Resynchronizing
         </Badge>
       );
+      break;
     case "disconnected":
-      return (
+      content = (
         <Badge variant="error" icon={<AlertIcon className="h-3.5 w-3.5" />}>
           Disconnected
         </Badge>
       );
+      break;
   }
+
+  return (
+    <span role="status" aria-live="polite" className="inline-flex">
+      {content}
+    </span>
+  );
 }

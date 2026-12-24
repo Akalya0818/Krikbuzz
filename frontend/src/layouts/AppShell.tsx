@@ -3,7 +3,8 @@ import { PageContainer } from "../components/layout/PageContainer";
 import { BrandMark } from "../components/navigation/BrandMark";
 import { NavItem } from "../components/navigation/NavItem";
 import { IconButton } from "../components/ui/IconButton";
-import { CloseIcon, HomeIcon, MatchesIcon, MenuIcon, TrophyIcon } from "../components/ui/Icons";
+import { AlertIcon, CloseIcon, HomeIcon, MatchesIcon, MenuIcon, TrophyIcon } from "../components/ui/Icons";
+import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import type { AppRoute } from "../lib/router";
 
 export interface AppShellProps {
@@ -31,6 +32,7 @@ function isNavActive(current: AppRoute, item: AppRoute): boolean {
 
 export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isOnline = useOnlineStatus();
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -124,6 +126,19 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
         )}
       </header>
 
+      {!isOnline && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="border-b border-[var(--kb-warning-border)] bg-[var(--kb-warning-bg)] text-[var(--kb-warning)]"
+        >
+          <PageContainer className="flex items-center gap-2 py-2 text-[var(--kb-text-xs)] font-medium">
+            <AlertIcon className="h-4 w-4 shrink-0" />
+            <span>You are offline. Live updates are paused until your connection returns.</span>
+          </PageContainer>
+        </div>
+      )}
+
       <main id="main-content" className="flex-1 py-8 sm:py-10">
         {children}
       </main>
@@ -134,7 +149,7 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
             Krikbuzz Live — Real-time cricket match centre with grounded AI.
           </p>
           <p className="text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            India AI Open 2026 · Grounded AI Match Centre (Module 17)
+            India AI Open 2026 · Accessible &amp; Resilient UI (Module 18)
           </p>
         </PageContainer>
       </footer>

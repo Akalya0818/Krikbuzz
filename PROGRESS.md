@@ -31,8 +31,8 @@
 | M14 | Original design system & responsive app shell | Dec 23 | `APPROVED` | `5ee2809` | Dark-first tokens, UI/cricket primitives, AppShell, SPA router |
 | M15 | Live scoreboard, scorecard & ball timeline | Dec 23 | `APPROVED` | `c7acef3` | Live `/matches` & `/matches/:id`, ball-only `seq` WS hook verified |
 | M16 | Prediction, leaderboard & chat interfaces | Dec 23 | `APPROVED` | `1064b4b` | Auth modal, cycle-safe predictions, backend leaderboard, moderated chat |
-| M17 | AI commentary, Q&A & summary interfaces | Dec 23 | `AWAITING_REVIEW` | pending | Live commentary, Ask the Match, 3-highlight innings summaries, 35/35 Vitest |
-| M18 | Accessibility, loading, error & connection states | Dec 23 | `NOT_STARTED` | — | Skeletons, offline/reconnecting, a11y |
+| M17 | AI commentary, Q&A & summary interfaces | Dec 23 | `APPROVED` | `a0ebfb0` | Live commentary, Ask the Match, 3-highlight innings summaries |
+| M18 | Accessibility, loading, error & connection states | Dec 23 | `AWAITING_REVIEW` | pending | Focus trap/restore, Arrow tabs, skeletons, offline banner, 42/42 Vitest |
 | M19 | Contract tests, integration & Playwright E2E | Dec 24 | `NOT_STARTED` | — | Full suite against local stack |
 | M20 | Production deployment & observability | Dec 24 | `NOT_STARTED` | — | Always-on HTTPS/WSS + persistent PG 16 |
 | M21 | 50-client load testing & reconnect validation | Dec 24 | `NOT_STARTED` | — | P50/P95/P99/max < 1s, 0 missing/dupes |

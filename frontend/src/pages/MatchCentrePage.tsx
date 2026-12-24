@@ -19,9 +19,9 @@ import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorState } from "../components/ui/ErrorState";
 import { MatchesIcon } from "../components/ui/Icons";
-import { LoadingIndicator } from "../components/ui/LoadingIndicator";
+import { Skeleton } from "../components/ui/Skeleton";
 import { useMatchSocket } from "../hooks/useMatchSocket";
-import { ApiError, fetchLeaderboard, fetchMatchDetail } from "../lib/api";
+import { ApiError, fetchLeaderboard, fetchMatchDetail, formatUserFacingError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import type { AppRoute } from "../lib/router";
 import type { CommentaryWsEvent } from "../types/ai";
@@ -117,10 +117,10 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
         if (!opts?.silent) {
           if (err instanceof ApiError) {
             setErrorStatus(err.status);
-            setErrorMessage(err.message);
+            setErrorMessage(formatUserFacingError(err));
           } else {
             setErrorStatus(null);
-            setErrorMessage(err instanceof Error ? err.message : "Failed to load match.");
+            setErrorMessage(formatUserFacingError(err, "Failed to load match."));
           }
         }
         return null;
@@ -135,10 +135,13 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
   );
 
   useEffect(() => {
+    setIncomingChat([]);
+    setIncomingCommentary([]);
+    setRecentBalls([]);
     const controller = new AbortController();
     void loadSnapshot({ silent: false, signal: controller.signal });
     return () => controller.abort();
-  }, [loadSnapshot, reloadTick]);
+  }, [loadSnapshot, matchId, reloadTick]);
 
   const handleBallEvent = useCallback(
     (ball: BallEvent) => {
@@ -258,9 +261,33 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
   if (loading) {
     return (
       <PageContainer>
-        <Card className="py-16 flex justify-center">
-          <LoadingIndicator label={`Loading match "${matchId}"...`} />
-        </Card>
+        <div
+          role="status"
+          aria-label={`Loading match ${matchId}`}
+          className="flex flex-col gap-6"
+        >
+          <Card className="flex flex-col gap-4 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Skeleton className="h-7 w-40" />
+              <Skeleton className="h-6 w-28" />
+            </div>
+            <Skeleton className="h-9 w-2/3" />
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-8 w-36" />
+              <Skeleton className="h-8 w-36" />
+            </div>
+          </Card>
+          <Card className="flex flex-col gap-4 p-5 sm:p-6">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-12 w-48" />
+            <div className="flex flex-wrap gap-2">
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-8 w-24" />
+            </div>
+          </Card>
+          <span className="sr-only">Loading match &ldquo;{matchId}&rdquo;...</span>
+        </div>
       </PageContainer>
     );
   }

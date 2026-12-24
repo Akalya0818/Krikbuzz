@@ -1,6 +1,6 @@
 # Module 17 — AI Commentary, Ask the Match & Innings Summary UI
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED` (commit `a0ebfb0`)  
 **Target Date:** Dec 23, 2026  
 
 ## 1. Objective

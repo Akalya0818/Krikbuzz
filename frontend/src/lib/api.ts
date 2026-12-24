@@ -34,6 +34,27 @@ export class ApiError extends Error {
   }
 }
 
+export function formatUserFacingError(
+  err: unknown,
+  fallback = "Unable to complete request. Please try again.",
+): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) return "Your session expired. Please sign in again.";
+    if (err.status === 403) return "You do not have permission to perform this action.";
+    if (err.status === 404) return err.message || "The requested resource was not found.";
+    if (err.status === 503) return err.message || "Service is temporarily unavailable.";
+    if (err.status >= 500) return "Server error occurred. Please try again shortly.";
+    return err.message || fallback;
+  }
+  if (err instanceof TypeError) {
+    return "Network unavailable. Please check your connection and try again.";
+  }
+  if (err instanceof Error && /failed to fetch|network/i.test(err.message)) {
+    return "Network unavailable. Please check your connection and try again.";
+  }
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
 interface RequestOptions {
   method?: "GET" | "POST";
   body?: unknown;

@@ -45,12 +45,12 @@ def test_readiness_returns_200_when_db_ok_and_503_when_db_down() -> None:
     with patch("app.main._ping_database", return_value=None):
         ok = client.get("/api/health/ready")
     assert ok.status_code == 200
-    assert ok.json() == {"status": "ready", "database": "ok"}
+    assert ok.json() == {"status": "ready", "database": "ok", "redis": "disabled"}
 
     with patch("app.main._ping_database", side_effect=RuntimeError("connection refused")):
         down = client.get("/api/health/ready")
     assert down.status_code == 503
-    assert down.json() == {"status": "not_ready", "database": "unavailable"}
+    assert down.json() == {"status": "not_ready", "database": "unavailable", "redis": "disabled"}
 
 
 def test_metrics_endpoint_reports_http_and_realtime_counts() -> None:

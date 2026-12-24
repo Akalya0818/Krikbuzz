@@ -2,6 +2,14 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.22.0] — 2026-12-24 (Module 22)
+### Added
+- Optional Redis Pub/Sub cross-instance WebSocket bridge (`backend/app/realtime/redis_bridge.py`) with lazy-imported `redis.asyncio` transport, `origin == instance_id` self-echo suppression, bounded exponential reconnect, degraded-state reporting, and zero secret exposure in metrics.
+- Extended `MatchWebSocketHub` with `broadcast_local()` / `broadcast()` / `set_event_bridge()`, leaving single-instance mode default and preserving all PostgreSQL advisory locks, chat rate limiting, and outbox durability unchanged.
+- Added `REDIS_ENABLED`, `REDIS_URL`, `REDIS_CHANNEL_PREFIX`, `REDIS_CONNECT_TIMEOUT_SECONDS`, and `INSTANCE_ID` config validation (fails fast when `REDIS_ENABLED=true` without `REDIS_URL`), extended `/api/health/ready` (`redis: disabled|ok|degraded`) and `/api/metrics` (`redis` object), and updated `.env.example`.
+- Added local two-instance Compose stack (`docker-compose.multi.yml`: internal-only PG 16 + Redis 7, `backend-a` on `127.0.0.1:8001`, `backend-b` on `127.0.0.1:8002`); existing `docker-compose.yml` and `docker-compose.prod.yml` untouched.
+- Deterministic two-instance integration tests & 50-client comparative benchmark (`backend/tests/test_redis_bridge.py`) verifying Scenarios A–F (`1,000/1,000` ok, P50 `1.34 ms`, P95 `3.35 ms`, P99 `6.46 ms`, MAX `6.80 ms` in-process).
+
 ## [0.21.0] — 2026-12-24 (Module 21)
 ### Added
 - Repeatable 50-client WebSocket & HTTP load/reconnect validation harness (`backend/tests/load_test_m21.py`) supporting `--mode inprocess` (real `MatchWebSocketHub` & FastAPI ASGI app, zero Docker needed) and `--mode live` (live Docker Compose backend).

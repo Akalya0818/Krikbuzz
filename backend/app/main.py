@@ -27,6 +27,7 @@ from app.core.logging import configure_logging, request_id_ctx
 from app.db.session import get_engine, get_session_factory
 from app.realtime.hub import MatchWebSocketHub
 from app.realtime.outbox_dispatcher import BallOutboxDispatcher, count_unpublished_ball_backlog
+from app.realtime.redis_bridge import AsyncRedisPubSubTransport, RedisEventBridge
 from app.services.bootstrap import ensure_admin_user
 from app.services.commentary import CommentaryWorker
 from app.services.match_seed import ensure_demo_match_seeded
@@ -76,6 +77,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.outbox_dispatcher = None
         app.state.simulator = None
         app.state.commentary_worker = None
+        redis_bridge: RedisEventBridge | None = None
+        app.state.redis_bridge = None
+
+        if cfg.redis_enabled and cfg.redis_url:
+            transport = AsyncRedisPubSubTransport(
+                cfg.redis_url,
+                connect_timeout_seconds=cfg.redis_connect_timeout_seconds,
+            )
+            redis_bridge = RedisEventBridge(
+                transport=transport,
+                on_remote_event=ws_hub.broadcast_local,
+                instance_id=cfg.instance_id,
+                channel_prefix=cfg.redis_channel_prefix,
+            )
+            ws_hub.set_event_bridge(redis_bridge)
+            app.state.redis_bridge = redis_bridge
+            await redis_bridge.start()
 
         if cfg.db_check_on_startup:
             db_version = check_database_connection(cfg.database_url)
@@ -137,6 +155,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await simulator.stop()
         if dispatcher is not None:
             await dispatcher.stop()
+        if redis_bridge is not None:
+            ws_hub.set_event_bridge(None)
+            await redis_bridge.stop()
         await ws_hub.shutdown()
         logger.info("Shutting down Krikbuzz Live backend")
 
@@ -215,16 +236,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/api/health/ready")
-    async def readiness() -> Response:
-        """Readiness probe: checks PostgreSQL only (LLM outage never fails core readiness)."""
+    async def readiness(request: Request) -> Response:
+        """Readiness probe: checks PostgreSQL; reports Redis status without hiding PG health."""
+        bridge: RedisEventBridge | None = getattr(request.app.state, "redis_bridge", None)
+        redis_state = (
+            "disabled"
+            if bridge is None
+            else ("ok" if bridge.connected and not bridge.degraded else "degraded")
+        )
         try:
             await asyncio.to_thread(_ping_database)
-            return JSONResponse(status_code=200, content={"status": "ready", "database": "ok"})
+            return JSONResponse(
+                status_code=200,
+                content={"status": "ready", "database": "ok", "redis": redis_state},
+            )
         except Exception as exc:
             logger.warning("Readiness check failed: %s", type(exc).__name__)
             return JSONResponse(
                 status_code=503,
-                content={"status": "not_ready", "database": "unavailable"},
+                content={"status": "not_ready", "database": "unavailable", "redis": redis_state},
             )
 
     @app.get("/api/metrics")
@@ -238,6 +268,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dispatcher: BallOutboxDispatcher | None = request.app.state.outbox_dispatcher
         simulator: DemoMatchSimulator | None = request.app.state.simulator
         commentary_worker: CommentaryWorker | None = request.app.state.commentary_worker
+        bridge: RedisEventBridge | None = getattr(request.app.state, "redis_bridge", None)
         return JSONResponse(
             status_code=200,
             headers={"Cache-Control": "no-store"},
@@ -259,6 +290,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         commentary_worker.is_leader if commentary_worker is not None else False
                     ),
                 },
+                "redis": (
+                    bridge.snapshot()
+                    if bridge is not None
+                    else {"enabled": False, "connected": False, "degraded": False}
+                ),
             },
         )
 

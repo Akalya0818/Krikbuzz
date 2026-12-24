@@ -85,6 +85,13 @@ class Settings(BaseSettings):
     metrics_enabled: bool = True
     security_headers_enabled: bool = True
 
+    # M22 Optional Redis Pub/Sub bridge (PostgreSQL + outbox remain authoritative)
+    redis_enabled: bool = False
+    redis_url: str | None = None
+    redis_channel_prefix: str = "krikbuzz:events"
+    redis_connect_timeout_seconds: float = Field(default=3.0, ge=0.5, le=15.0)
+    instance_id: str | None = None
+
     @field_validator("cors_origins", "ws_allowed_origins")
     @classmethod
     def validate_origins_not_empty(cls, value: str) -> str:
@@ -100,6 +107,8 @@ class Settings(BaseSettings):
         "llm_model",
         "gemini_api_key",
         "groq_api_key",
+        "redis_url",
+        "instance_id",
         mode="before",
     )
     @classmethod
@@ -140,6 +149,10 @@ class Settings(BaseSettings):
                 raise ValueError("JWT_SECRET must be at least 32 bytes in production.")
             if self.llm_provider == "fake":
                 raise ValueError("LLM_PROVIDER='fake' is forbidden in production.")
+            if self.redis_enabled and not self.redis_url:
+                raise ValueError("REDIS_URL is required when REDIS_ENABLED=true in production.")
+        if self.redis_enabled and not self.redis_url:
+            raise ValueError("REDIS_URL must be configured when REDIS_ENABLED=true.")
         return self
 
 

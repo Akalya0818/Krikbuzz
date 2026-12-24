@@ -147,6 +147,7 @@ class MatchWebSocketHub:
         replay_concurrency: int = 4,
         heartbeat_seconds: float = 15.0,
         send_timeout_seconds: float = 5.0,
+        event_bridge: Any | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._live_queue_maxsize = live_queue_maxsize
@@ -154,10 +155,14 @@ class MatchWebSocketHub:
         self._replay_semaphore = asyncio.Semaphore(replay_concurrency)
         self._heartbeat_seconds = heartbeat_seconds
         self._send_timeout_seconds = send_timeout_seconds
+        self._event_bridge = event_bridge
         self._sessions_lock = asyncio.Lock()
         self._sessions: dict[str, dict[str, ClientSession]] = {}
         self._closing = False
         self.slow_client_closes = 0
+
+    def set_event_bridge(self, event_bridge: Any | None) -> None:
+        self._event_bridge = event_bridge
 
     @property
     def active_connections(self) -> int:
@@ -222,8 +227,8 @@ class MatchWebSocketHub:
             self.active_connections,
         )
 
-    async def broadcast(self, match_id: str, event: dict[str, Any]) -> None:
-        """Non-blocking match-scoped fan-out; slow clients never delay healthy ones."""
+    async def broadcast_local(self, match_id: str, event: dict[str, Any]) -> None:
+        """Non-blocking fan-out strictly to clients connected to THIS backend instance."""
         if self._closing:
             return
         async with self._sessions_lock:
@@ -231,6 +236,12 @@ class MatchWebSocketHub:
 
         for session in targets:
             await self._enqueue_event(session, event)
+
+    async def broadcast(self, match_id: str, event: dict[str, Any]) -> None:
+        """Fan out locally AND publish to sibling instances via optional Redis bridge."""
+        await self.broadcast_local(match_id, event)
+        if self._event_bridge is not None and not self._closing:
+            await self._event_bridge.publish(match_id, event)
 
     async def _enqueue_event(self, session: ClientSession, event: dict[str, Any]) -> None:
         async with session.state_lock:

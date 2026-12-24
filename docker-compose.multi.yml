@@ -1,0 +1,119 @@
+# Krikbuzz Live — Local Two-Instance Scaling Stack (Module 22)
+# Usage: docker compose -f docker-compose.multi.yml up -d --build
+# NOTE: Requires optional 'redis' Python package in backend image for live Redis Pub/Sub.
+# PostgreSQL and Redis are internal-only (zero host ports exposed).
+# Local single-instance development stays on docker-compose.yml (untouched).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: krikbuzz-postgres-multi
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-krikbuzz}
+      POSTGRES_USER: ${POSTGRES_USER:-krikbuzz}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+    volumes:
+      - krikbuzz_pgdata_multi:/var/lib/postgresql/data
+    networks:
+      - krikbuzz_multi_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-krikbuzz} -d ${POSTGRES_DB:-krikbuzz}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: krikbuzz-redis-multi
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - krikbuzz_multi_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend-a:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: krikbuzz-backend-a
+    restart: unless-stopped
+    stop_grace_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      INSTANCE_ID: backend-a
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-krikbuzz}:${POSTGRES_PASSWORD:-change-me-local-only}@postgres:5432/${POSTGRES_DB:-krikbuzz}
+      DB_CHECK_ON_STARTUP: "true"
+      DB_POOL_SIZE: 6
+      DB_MAX_OVERFLOW: 6
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      WS_ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      JWT_SECRET: ${JWT_SECRET:-dev-insecure-jwt-secret-change-me-local-only}
+      SIMULATOR_ENABLED: "true"
+      OUTBOX_ENABLED: "true"
+      OUTBOX_MATCH_ID: demo
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "127.0.0.1:8001:8000"
+    networks:
+      - krikbuzz_multi_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=3).status == 200"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend-b:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: krikbuzz-backend-b
+    restart: unless-stopped
+    stop_grace_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      INSTANCE_ID: backend-b
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-krikbuzz}:${POSTGRES_PASSWORD:-change-me-local-only}@postgres:5432/${POSTGRES_DB:-krikbuzz}
+      DB_CHECK_ON_STARTUP: "true"
+      DB_POOL_SIZE: 6
+      DB_MAX_OVERFLOW: 6
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      WS_ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      JWT_SECRET: ${JWT_SECRET:-dev-insecure-jwt-secret-change-me-local-only}
+      # PostgreSQL advisory locks guarantee only one instance becomes simulator/outbox leader.
+      SIMULATOR_ENABLED: "true"
+      OUTBOX_ENABLED: "true"
+      OUTBOX_MATCH_ID: demo
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "127.0.0.1:8002:8000"
+    networks:
+      - krikbuzz_multi_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=3).status == 200"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  krikbuzz_multi_net:
+    driver: bridge
+
+volumes:
+  krikbuzz_pgdata_multi:

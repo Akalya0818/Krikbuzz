@@ -35,13 +35,13 @@
 | M18 | Accessibility, loading, error & connection states | Dec 23 | `APPROVED` | `0aeef79` | Focus trap/restore, Arrow tabs, skeletons, offline banner, 42/42 Vitest |
 | M19 | Contract tests, integration & Playwright E2E | Dec 24 | `APPROVED` | `3e0498a` | API contracts, 42/42 Vitest, 7/7 Chrome E2E & 6 viewports (PG16/live E2E blocked while Docker stopped) |
 | M20 | Production deployment & observability | Dec 24 | `APPROVED` | `866553e` | Multi-stage Docker/Nginx, prod Compose, `/ready`, `/metrics`, headers, log redaction, runbook |
-| M21 | 50-client load testing & reconnect validation | Dec 24 | `AWAITING_REVIEW` | pending | 5/5 in-process 50-client WS scenarios + 1,284.5 RPS HTTP pass; live PG16 run blocked (Docker stopped) |
+| M21 | 50-client load testing & reconnect validation | Dec 24 | `APPROVED` | `61fa7d0` | 5/5 in-process 50-client WS scenarios + 1,284.5 RPS HTTP pass |
 
 ### Optional Bonus & Finalization (M22–M27)
 
 | Module | Title | Target Date | Status | Commit | Notes |
 |---|---|---|---|---|---|
-| M22 | Redis multi-instance WebSocket scaling *(bonus)* | Dec 25 | `NOT_STARTED` | — | Only after M00–M21 pass |
+| M22 | Redis multi-instance WebSocket scaling *(bonus)* | Dec 25 | `AWAITING_REVIEW` | pending | Optional `RedisEventBridge`, self-echo drop, `docker-compose.multi.yml`, Scenarios A–F pass |
 | M23 | PWA & offline scorecard *(bonus)* | Dec 25 | `NOT_STARTED` | — | Clearly marks cached vs live |
 | M24 | Wicket push notifications *(bonus)* | Dec 25 | `NOT_STARTED` | — | Explicit user permission |
 | M25 | Voice Ask the Match *(bonus)* | Dec 25 | `NOT_STARTED` | — | Text fallback required |

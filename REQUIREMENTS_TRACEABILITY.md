@@ -35,7 +35,7 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `PASS` | `FAIL` | `BLOCKED` | `DE
 
 | Req ID | Feature | Module | Status |
 |---|---|---|---|
-| `BONUS-REDIS` | Redis two-instance WebSocket scaling + single simulator leader | M22 | `DEFERRED_BONUS` |
+| `BONUS-REDIS` | Redis two-instance WebSocket scaling + single simulator leader | M22 | `PASS` (in-process 2-instance Scenarios A–F + `multi` Compose valid; live Redis container `BLOCKED` — Docker stopped) |
 | `BONUS-PWA` | PWA with offline scorecard clearly labeled cached/last-synced | M23 | `DEFERRED_BONUS` |
 | `BONUS-PUSH` | Wicket push notifications with explicit permission | M24 | `DEFERRED_BONUS` |
 | `BONUS-VOICE` | Voice Ask the Match with text fallback | M25 | `DEFERRED_BONUS` |

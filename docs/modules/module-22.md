@@ -1,6 +1,6 @@
 # Module 22 — Redis Scaling & Distributed Real-Time Coordination
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED` (commit `aa93c41`)  
 **Target Date:** Dec 25, 2026 *(optional bonus module)*  
 
 ## 1. Architectural Decision: Redis Pub/Sub Bridge + PostgreSQL Authority

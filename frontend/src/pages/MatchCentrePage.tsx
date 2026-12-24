@@ -18,11 +18,13 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorState } from "../components/ui/ErrorState";
-import { MatchesIcon } from "../components/ui/Icons";
+import { AlertIcon, MatchesIcon, RefreshIcon } from "../components/ui/Icons";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useMatchSocket } from "../hooks/useMatchSocket";
+import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { ApiError, fetchLeaderboard, fetchMatchDetail, formatUserFacingError } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { loadOfflineMatchSnapshot, saveOfflineMatchSnapshot } from "../lib/offlineCache";
 import type { AppRoute } from "../lib/router";
 import type { CommentaryWsEvent } from "../types/ai";
 import type { ChatMessageItem, LeaderboardEntry } from "../types/engagement";
@@ -40,7 +42,10 @@ const MAX_WS_COMMENTARY_BUFFER = 100;
 
 export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentrePageProps) {
   const { user } = useAuth();
+  const isOnline = useOnlineStatus();
   const [match, setMatch] = useState<MatchDetailResponse | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [isOfflineSnapshot, setIsOfflineSnapshot] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -80,6 +85,9 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
         const data = await fetchMatchDetail(matchId, opts?.signal);
         if (!mountedRef.current || opts?.signal?.aborted) return null;
         setMatch(data);
+        setCachedAt(null);
+        setIsOfflineSnapshot(false);
+        saveOfflineMatchSnapshot(data);
         setErrorMessage(null);
         setErrorStatus(null);
 
@@ -115,12 +123,31 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
         if ((err as Error).name === "AbortError") return null;
         if (!mountedRef.current) return null;
         if (!opts?.silent) {
-          if (err instanceof ApiError) {
-            setErrorStatus(err.status);
+          if (err instanceof ApiError && err.status === 404) {
+            setErrorStatus(404);
             setErrorMessage(formatUserFacingError(err));
           } else {
-            setErrorStatus(null);
-            setErrorMessage(formatUserFacingError(err, "Failed to load match."));
+            // Fall back honestly to last-known public snapshot when network/backend is unreachable.
+            const cached = loadOfflineMatchSnapshot(matchId);
+            if (cached) {
+              setMatch(cached.data);
+              setCachedAt(cached.savedAt);
+              setIsOfflineSnapshot(true);
+              setSelectedInningsNo(
+                cached.data.activeInningsNo ??
+                  cached.data.innings[cached.data.innings.length - 1]?.inningsNo ??
+                  null,
+              );
+              setErrorStatus(null);
+              setErrorMessage(null);
+            } else {
+              setErrorStatus(err instanceof ApiError ? err.status : null);
+              setErrorMessage(
+                !navigator.onLine
+                  ? "No offline scorecard is cached for this match yet. Load it while online first to view it offline."
+                  : formatUserFacingError(err, "Failed to load match."),
+              );
+            }
           }
         }
         return null;
@@ -138,10 +165,19 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
     setIncomingChat([]);
     setIncomingCommentary([]);
     setRecentBalls([]);
+    setIsOfflineSnapshot(false);
+    setCachedAt(null);
     const controller = new AbortController();
     void loadSnapshot({ silent: false, signal: controller.signal });
     return () => controller.abort();
   }, [loadSnapshot, matchId, reloadTick]);
+
+  // Automatically revalidate authoritative snapshot when browser connectivity returns.
+  useEffect(() => {
+    if (isOnline && isOfflineSnapshot) {
+      void loadSnapshot({ silent: false });
+    }
+  }, [isOnline, isOfflineSnapshot, loadSnapshot]);
 
   const handleBallEvent = useCallback(
     (ball: BallEvent) => {
@@ -249,7 +285,7 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
   const { connectionState, lastSeq, reconnectNow } = useMatchSocket({
     matchId,
     initialSeq: match?.lastSeq ?? null,
-    enabled: match !== null && errorStatus !== 404,
+    enabled: match !== null && errorStatus !== 404 && isOnline && !isOfflineSnapshot,
     onBallEvent: handleBallEvent,
     onGapDetected: handleGapDetected,
     onChatMessage: handleChatMessage,
@@ -339,9 +375,34 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
 
   return (
     <PageContainer className="flex flex-col gap-6">
+      {isOfflineSnapshot && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--kb-radius-sm)] border border-[var(--kb-warning-border)] bg-[var(--kb-warning-bg)] px-4 py-3 text-[var(--kb-text-xs)] text-[var(--kb-warning)]"
+        >
+          <div className="flex items-start gap-2">
+            <AlertIcon className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>
+              <strong>Offline snapshot (stale — not live).</strong>{" "}
+              Showing last-known scorecard
+              {cachedAt ? ` · Last synced ${new Date(cachedAt).toLocaleString()}` : ""}.
+            </span>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setReloadTick((n) => n + 1)}
+          >
+            <RefreshIcon className="h-3.5 w-3.5" />
+            Retry Live Sync
+          </Button>
+        </div>
+      )}
+
       <MatchHeader
         match={match}
-        connectionState={connectionState}
+        connectionState={isOfflineSnapshot || !isOnline ? "disconnected" : connectionState}
         lastSeq={Math.max(match.lastSeq, lastSeq)}
         onBack={() => onNavigate({ name: "matches" })}
         onReconnect={reconnectNow}

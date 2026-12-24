@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { PageContainer } from "../components/layout/PageContainer";
 import { BrandMark } from "../components/navigation/BrandMark";
 import { NavItem } from "../components/navigation/NavItem";
+import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
 import { AlertIcon, CloseIcon, HomeIcon, MatchesIcon, MenuIcon, TrophyIcon } from "../components/ui/Icons";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import { usePwa } from "../hooks/usePwa";
 import type { AppRoute } from "../lib/router";
 
 export interface AppShellProps {
@@ -33,6 +35,7 @@ function isNavActive(current: AppRoute, item: AppRoute): boolean {
 export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isOnline = useOnlineStatus();
+  const { updateAvailable, canInstall, applyUpdate, dismissUpdate, promptInstall } = usePwa();
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -80,6 +83,11 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {canInstall && (
+                <Button variant="ghost" size="sm" onClick={() => void promptInstall()} className="hidden sm:inline-flex">
+                  Install App
+                </Button>
+              )}
               {statusSlot && <div className="hidden sm:flex items-center">{statusSlot}</div>}
               {authSlot && <div className="hidden sm:flex items-center">{authSlot}</div>}
               <div className="md:hidden">
@@ -126,6 +134,26 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
         )}
       </header>
 
+      {updateAvailable && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="border-b border-[var(--kb-accent-secondary)]/40 bg-[var(--kb-accent-secondary-muted)] text-[var(--kb-text-primary)]"
+        >
+          <PageContainer className="flex flex-wrap items-center justify-between gap-2 py-2 text-[var(--kb-text-xs)]">
+            <span>A new version of KrikBuzz Live is ready.</span>
+            <div className="flex items-center gap-2">
+              <Button variant="primary" size="sm" onClick={applyUpdate}>
+                Refresh
+              </Button>
+              <Button variant="ghost" size="sm" onClick={dismissUpdate}>
+                Later
+              </Button>
+            </div>
+          </PageContainer>
+        </div>
+      )}
+
       {!isOnline && (
         <div
           role="status"
@@ -149,7 +177,7 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
             Krikbuzz Live — Real-time cricket match centre with grounded AI.
           </p>
           <p className="text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            India AI Open 2026 · Accessible &amp; Resilient UI (Module 18)
+            India AI Open 2026 · PWA &amp; Offline Scorecard (Module 23)
           </p>
         </PageContainer>
       </footer>

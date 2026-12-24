@@ -2,6 +2,16 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.23.0] — 2026-12-24 (Module 23)
+### Added
+- Installable PWA manifest (`frontend/public/manifest.webmanifest`) and original Night Stadium PNG icons (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`), linked in `frontend/index.html`.
+- Zero-dependency service worker (`frontend/public/sw.js`) with strict allowlist caching (versioned app shell + immutable `/assets/*` only; NEVER caches non-GET, `Authorization`, `/api/*`, `/ws`, or cross-origin; removes only `krikbuzz-*` obsolete caches; waits for explicit `SKIP_WAITING`).
+- Bounded offline public match scorecard cache (`frontend/src/lib/offlineCache.ts`, max 5 matches, refuses stale `lastSeq` downgrade, handles `QuotaExceededError`/unavailable storage safely, zero tokens or private data stored).
+- `usePwa` hook (`frontend/src/hooks/usePwa.ts`) for safe SW registration, update-available banner (`Refresh` / `Later` in `AppShell.tsx`), and optional `beforeinstallprompt` install button.
+- Honest offline scorecard fallback in `MatchCentrePage.tsx` (explicit `Offline snapshot (stale — not live)` banner + last synced time, `Disconnected` badge, offline empty state when uncached, auto-revalidate on `online`).
+- Updated `frontend/nginx.conf` with `no-cache` rules for `/sw.js` and `/manifest.webmanifest`.
+- M23 test suite (`frontend/src/lib/pwa.test.tsx`); **7/7 files, 48/48 Vitest passing**, clean `vite build`, `DIST_SECRET_SCAN_CLEAN`.
+
 ## [0.22.0] — 2026-12-24 (Module 22)
 ### Added
 - Optional Redis Pub/Sub cross-instance WebSocket bridge (`backend/app/realtime/redis_bridge.py`) with lazy-imported `redis.asyncio` transport, `origin == instance_id` self-echo suppression, bounded exponential reconnect, degraded-state reporting, and zero secret exposure in metrics.

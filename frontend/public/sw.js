@@ -100,3 +100,58 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// --- Module 24: Opt-in Web Push Notification Handling ---
+const SAFE_MATCH_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  let payload;
+  try {
+    payload = event.data.json();
+  } catch {
+    return;
+  }
+  if (!payload || typeof payload !== "object") return;
+  const title = typeof payload.title === "string" ? payload.title.slice(0, 80) : "KrikBuzz Live";
+  const body = typeof payload.body === "string" ? payload.body.slice(0, 160) : "";
+  const matchId =
+    typeof payload.matchId === "string" && SAFE_MATCH_ID_RE.test(payload.matchId)
+      ? payload.matchId
+      : "demo";
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: `krikbuzz-${matchId}`,
+      data: { matchId },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawMatchId = event.notification && event.notification.data && event.notification.data.matchId;
+  // Strictly restrict navigation to validated same-origin match routes (never arbitrary URLs).
+  const safePath =
+    typeof rawMatchId === "string" && SAFE_MATCH_ID_RE.test(rawMatchId)
+      ? `/matches/${rawMatchId}`
+      : "/matches";
+  const targetUrl = new URL(safePath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          if ("navigate" in client) {
+            client.navigate(targetUrl).catch(() => undefined);
+          }
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(targetUrl);
+    }),
+  );
+});

@@ -37,5 +37,5 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `PASS` | `FAIL` | `BLOCKED` | `DE
 |---|---|---|---|
 | `BONUS-REDIS` | Redis two-instance WebSocket scaling + single simulator leader | M22 | `PASS` (in-process 2-instance Scenarios A–F + `multi` Compose valid; live Redis container `BLOCKED` — Docker stopped) |
 | `BONUS-PWA` | PWA with offline scorecard clearly labeled cached/last-synced | M23 | `PASS` (48/48 Vitest, manifest/icons/SW verified in `dist/`; real device install `NOT EXECUTED`) |
-| `BONUS-PUSH` | Wicket push notifications with explicit permission | M24 | `DEFERRED_BONUS` |
+| `BONUS-PUSH` | Wicket push notifications with explicit permission | M24 | `PASS` (58 non-PG pytest, 51/51 Vitest, SW guards; live HTTPS push & PG16 migration `BLOCKED`/not configured) |
 | `BONUS-VOICE` | Voice Ask the Match with text fallback | M25 | `DEFERRED_BONUS` |

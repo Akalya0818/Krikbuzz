@@ -42,8 +42,8 @@
 | Module | Title | Target Date | Status | Commit | Notes |
 |---|---|---|---|---|---|
 | M22 | Redis multi-instance WebSocket scaling *(bonus)* | Dec 25 | `APPROVED` | `aa93c41` | Optional `RedisEventBridge`, self-echo drop, `docker-compose.multi.yml`, Scenarios A–F pass |
-| M23 | PWA & offline scorecard *(bonus)* | Dec 25 | `AWAITING_REVIEW` | pending | Manifest, PNG icons, strict allowlist `sw.js`, bounded offline scorecard cache, 48/48 Vitest |
-| M24 | Wicket push notifications *(bonus)* | Dec 25 | `NOT_STARTED` | — | Explicit user permission |
+| M23 | PWA & offline scorecard *(bonus)* | Dec 25 | `APPROVED` | `b72de9c` | Manifest, PNG icons, strict allowlist `sw.js`, bounded offline scorecard cache, 48/48 Vitest |
+| M24 | Wicket push notifications *(bonus)* | Dec 25 | `AWAITING_REVIEW` | pending | Push DB models, migration, VAPID-ready API, SW push/click guards, NotificationSettings UI |
 | M25 | Voice Ask the Match *(bonus)* | Dec 25 | `NOT_STARTED` | — | Text fallback required |
 | M26 | Final security audit, docs & submission prep | Dec 25 | `NOT_STARTED` | — | Public contract verification |
 | M27 | Technical walkthrough preparation | Dec 26 | `NOT_STARTED` | — | 20-minute AI walkthrough defense |

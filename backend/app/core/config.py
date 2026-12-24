@@ -92,6 +92,14 @@ class Settings(BaseSettings):
     redis_connect_timeout_seconds: float = Field(default=3.0, ge=0.5, le=15.0)
     instance_id: str | None = None
 
+    # M24 Opt-in Web Push Notifications (private key stays strictly server-side)
+    push_enabled: bool = False
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    vapid_subject: str | None = None
+    push_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
+    push_max_attempts: int = Field(default=3, ge=1, le=6)
+
     @field_validator("cors_origins", "ws_allowed_origins")
     @classmethod
     def validate_origins_not_empty(cls, value: str) -> str:
@@ -109,6 +117,9 @@ class Settings(BaseSettings):
         "groq_api_key",
         "redis_url",
         "instance_id",
+        "vapid_public_key",
+        "vapid_private_key",
+        "vapid_subject",
         mode="before",
     )
     @classmethod
@@ -153,6 +164,13 @@ class Settings(BaseSettings):
                 raise ValueError("REDIS_URL is required when REDIS_ENABLED=true in production.")
         if self.redis_enabled and not self.redis_url:
             raise ValueError("REDIS_URL must be configured when REDIS_ENABLED=true.")
+        if self.push_enabled and not (
+            self.vapid_public_key and self.vapid_private_key and self.vapid_subject
+        ):
+            raise ValueError(
+                "VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and VAPID_SUBJECT are required "
+                "when PUSH_ENABLED=true."
+            )
         return self
 
 

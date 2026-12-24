@@ -56,7 +56,7 @@ export function formatUserFacingError(
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   token?: string | null;
   signal?: AbortSignal;
@@ -326,4 +326,81 @@ export async function generateInningsSummary(
     throw new ApiError(502, "Malformed innings summary response payload.");
   }
   return data;
+}
+
+// --- Web Push Notifications (M24) ---
+
+export interface PushConfig {
+  enabled: boolean;
+  vapidPublicKey: string | null;
+}
+
+export interface NotificationPreferences {
+  enabled: boolean;
+  wickets: boolean;
+  inningsComplete: boolean;
+  matchComplete: boolean;
+  mutedMatches: string[];
+}
+
+export interface PushSubscriptionSummary {
+  id: string;
+  endpointHost: string;
+  enabled: boolean;
+  createdAt: string;
+}
+
+export async function fetchPushConfig(signal?: AbortSignal): Promise<PushConfig> {
+  return fetchJson<PushConfig>("/api/push/config", { signal });
+}
+
+export async function fetchPushPreferences(
+  token: string,
+  signal?: AbortSignal,
+): Promise<NotificationPreferences> {
+  return fetchJson<NotificationPreferences>("/api/push/preferences", { token, signal });
+}
+
+export async function updatePushPreferences(
+  token: string,
+  prefs: NotificationPreferences,
+): Promise<NotificationPreferences> {
+  return fetchJson<NotificationPreferences>("/api/push/preferences", {
+    method: "PUT",
+    body: prefs,
+    token,
+  });
+}
+
+export async function fetchPushSubscriptions(
+  token: string,
+  signal?: AbortSignal,
+): Promise<PushSubscriptionSummary[]> {
+  const data = await fetchJson<{ subscriptions: PushSubscriptionSummary[] }>(
+    "/api/push/subscriptions",
+    { token, signal },
+  );
+  return data.subscriptions;
+}
+
+export async function registerPushSubscription(
+  token: string,
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
+): Promise<PushSubscriptionSummary> {
+  return fetchJson<PushSubscriptionSummary>("/api/push/subscriptions", {
+    method: "POST",
+    body: subscription,
+    token,
+  });
+}
+
+export async function deletePushSubscription(
+  token: string,
+  subscriptionId: string,
+): Promise<void> {
+  const encoded = encodeURIComponent(subscriptionId);
+  await fetchJson<{ deleted: boolean }>(`/api/push/subscriptions/${encoded}`, {
+    method: "DELETE",
+    token,
+  });
 }

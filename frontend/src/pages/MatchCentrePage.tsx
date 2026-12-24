@@ -6,6 +6,7 @@ import { ChatPanel } from "../components/chat/ChatPanel";
 import { SectionHeading } from "../components/layout/SectionHeading";
 import { PageContainer } from "../components/layout/PageContainer";
 import { LeaderboardTable } from "../components/leaderboard/LeaderboardTable";
+import { NotificationSettingsCard } from "../components/notifications/NotificationSettingsCard";
 import { BattingScorecardTable } from "../components/match/BattingScorecardTable";
 import { BowlingScorecardTable } from "../components/match/BowlingScorecardTable";
 import { CurrentCreaseCard } from "../components/match/CurrentCreaseCard";
@@ -506,6 +507,8 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
             />
           </div>
         </div>
+
+        <NotificationSettingsCard matchId={match.id} onOpenAuth={onOpenAuth ?? noopAuth} />
       </section>
     </PageContainer>
   );

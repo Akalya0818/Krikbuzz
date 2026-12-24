@@ -599,3 +599,101 @@ class WSOutbox(CreatedAtMixin, Base):
             postgresql_where=text("published_at IS NULL"),
         ),
     )
+
+
+class PushSubscription(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Browser Web Push subscription bound strictly to one authenticated user."""
+
+    __tablename__ = "push_subscriptions"
+
+    user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    p256dh: Mapped[str] = mapped_column(Text, nullable=False)
+    auth: Mapped[str] = mapped_column(Text, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+
+    __table_args__ = (
+        Index("ix_push_subscriptions_user_enabled", "user_id", "enabled"),
+        CheckConstraint("char_length(btrim(endpoint)) >= 10", name="endpoint_non_empty"),
+        CheckConstraint("char_length(btrim(p256dh)) >= 10", name="p256dh_non_empty"),
+        CheckConstraint("char_length(btrim(auth)) >= 8", name="auth_non_empty"),
+    )
+
+
+class NotificationPreference(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Server-side per-user notification preferences (enforced by worker, not just UI)."""
+
+    __tablename__ = "notification_preferences"
+
+    user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    wickets: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    innings_complete: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
+    match_complete: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
+    muted_matches: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+
+
+class NotificationJob(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Idempotent durable push delivery job per (subscription, authoritative event)."""
+
+    __tablename__ = "notification_jobs"
+
+    subscription_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("push_subscriptions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    match_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("matches.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    event_kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(160), nullable=False, unique=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, server_default=text("'pending'")
+    )
+    attempts: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"))
+    max_attempts: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, server_default=text("3")
+    )
+    next_run_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        Index(
+            "ix_notification_jobs_pending_poll",
+            "status",
+            "next_run_at",
+            postgresql_where=text("status IN ('pending', 'failed')"),
+        ),
+        CheckConstraint(
+            "event_kind IN ('wicket', 'innings_complete', 'match_complete')",
+            name="event_kind_valid",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'sent', 'failed', 'dead_letter')",
+            name="status_valid",
+        ),
+        CheckConstraint("attempts >= 0", name="attempts_non_negative"),
+        CheckConstraint("max_attempts >= 1", name="max_attempts_positive"),
+    )

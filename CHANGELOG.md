@@ -2,6 +2,16 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.24.0] — 2026-12-24 (Module 24)
+### Added
+- Normalized Web Push persistence models (`PushSubscription`, `NotificationPreference`, `NotificationJob`) in `backend/app/db/models.py` and reversible Alembic migration `m24_push_notifications.py`.
+- Opt-in Web Push API (`backend/app/api/push.py`, `backend/app/schemas/push.py`, `backend/app/services/push.py`): `GET /api/push/config` (public VAPID key only), authenticated `GET`/`POST`/`DELETE /api/push/subscriptions` (strict ownership + masked hosts), and `GET`/`PUT /api/push/preferences` (global, category, and per-match mute enforcement).
+- Idempotent `enqueue_match_alert_jobs()` + bounded exponential backoff / `dead_letter` / expired (`404`/`410`) subscription cleanup in `process_pending_notification_jobs()`.
+- Extended `backend/app/core/config.py`, `.env.example`, and `/api/metrics` (`push` summary — zero secrets/endpoints exposed).
+- Service worker `push` and `notificationclick` listeners in `frontend/public/sw.js` with strict same-origin `SAFE_MATCH_ID_RE` validation (preserving M23 offline allowlist intact).
+- Accessible opt-in `NotificationSettingsCard.tsx` (never auto-requests permission on load; handles `default`/`granted`/`denied`/unsupported).
+- M24 tests (`backend/tests/test_push.py` + `frontend/src/components/notifications/Notifications.test.tsx`).
+
 ## [0.23.0] — 2026-12-24 (Module 23)
 ### Added
 - Installable PWA manifest (`frontend/public/manifest.webmanifest`) and original Night Stadium PNG icons (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`), linked in `frontend/index.html`.

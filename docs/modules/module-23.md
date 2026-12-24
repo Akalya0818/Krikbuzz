@@ -1,6 +1,6 @@
 # Module 23 — Progressive Web App & Offline Scorecard
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED` (commit `b72de9c`)  
 **Target Date:** Dec 25, 2026 *(optional bonus module)*  
 
 ## 1. PWA Technology & Architecture

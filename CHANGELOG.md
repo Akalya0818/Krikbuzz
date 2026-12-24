@@ -2,6 +2,13 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.26.0] — 2026-12-24 (Module 26)
+### Added
+- Competition submission dossier (`SUBMISSION.md`) and comprehensive security audit report (`docs/modules/module-26.md`).
+### Updated
+- Refreshed `README.md`, `ARCHITECTURE.md` (with full M00–M26 Mermaid overview), `SECURITY.md` (M14–M26 controls & limitations), `PROGRESS.md`, and `docs/modules/module-25.md`.
+- Verified static XSS/SQLi scans clean, zero tracked `.env` files, `0` frontend production dependency vulnerabilities (`5` dev-only advisories documented without blind force-upgrades), `ruff check app tests` clean, `58` non-PG pytest passing, and `58/58` Vitest passing.
+
 ## [0.25.0] — 2026-12-24 (Module 25)
 ### Added
 - Browser-native speech recognition hook (`frontend/src/hooks/useSpeechRecognition.ts`) supporting explicit user-triggered capture (`idle`/`listening`/`transcript_ready`/`unsupported`/`permission_denied`/`error`), interim vs final transcript separation, 300-char safety trim, discard/edit flow, and automatic abort on match switch/unmount.

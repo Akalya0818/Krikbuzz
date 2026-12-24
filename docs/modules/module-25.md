@@ -1,6 +1,6 @@
 # Module 25 — Voice Ask the Match (Bonus)
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED` (commit `97430ed`)  
 **Target Date:** Dec 25, 2026 *(optional bonus module)*  
 
 ## 1. Objective

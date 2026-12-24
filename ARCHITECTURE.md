@@ -133,3 +133,25 @@ flowchart LR
 - Chat moderation **fails closed** (never broadcasts unmoderated messages); rate limit 5 msg / 10s per fan per match (HTTP 429).
 - Ask the Match uses read-only typed retrieval tools + evidence packet + numeric grounding validator (zero unrestricted SQL).
 - Structured JSON logs with request correlation IDs and commentary backlog lag metrics.
+
+## 10. Full System Overview (M00–M26)
+
+```mermaid
+flowchart LR
+    Client["React 19 PWA + SW + Voice"] -->|HTTPS REST / JWT| API["FastAPI Backend"]
+    Client <-->|WSS /ws?matchId&since| Hub["MatchWebSocketHub (Single Writer)"]
+    API --> PG[("PostgreSQL 16 (Authoritative)")]
+    Sim["DemoMatchSimulator (Advisory Lock)"] --> PG
+    PG --> Outbox["ws_outbox Dispatcher (Advisory Lock)"]
+    Outbox --> Hub
+    Hub <-->|Optional Pub/Sub| Redis[("Redis 7 (Ephemeral Fan-Out)")]
+    API --> LLM["Groq / Gemini Provider (Fail-Closed 503)"]
+    PG --> Comm["CommentaryWorker (6-ball/15s)"]
+    Comm --> LLM
+    PG --> Push["PushService (VAPID-ready / Opt-in)"]
+```
+
+- **Optional Redis (M22):** Ephemeral Pub/Sub cross-instance WS fan-out (`REDIS_ENABLED=false` default); PostgreSQL & `ws_outbox` remain sole durable authorities.
+- **PWA & Offline (M23):** Zero-dependency `manifest.webmanifest`, strict allowlist `sw.js`, bounded public scorecard cache labeled stale offline.
+- **Web Push (M24):** User-owned `push_subscriptions`, server-enforced `notification_preferences`, idempotent `notification_jobs`, same-origin `notificationclick`.
+- **Voice Ask (M25):** Browser-native `SpeechRecognition` / `SpeechSynthesis` reusing M12 `/ask` with zero audio/transcript persistence.

@@ -13,11 +13,20 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
-const NAV_ITEMS: ReadonlyArray<{ route: AppRoute; label: string; icon: ReactNode }> = [
-  { route: "/", label: "Home", icon: <HomeIcon className="h-4 w-4" /> },
-  { route: "/matches", label: "Matches", icon: <MatchesIcon className="h-4 w-4" /> },
-  { route: "/leaderboard", label: "Leaderboard", icon: <TrophyIcon className="h-4 w-4" /> },
+const NAV_ITEMS: ReadonlyArray<{ target: AppRoute; label: string; icon: ReactNode }> = [
+  { target: { name: "home" }, label: "Home", icon: <HomeIcon className="h-4 w-4" /> },
+  { target: { name: "matches" }, label: "Matches", icon: <MatchesIcon className="h-4 w-4" /> },
+  {
+    target: { name: "leaderboard" },
+    label: "Leaderboard",
+    icon: <TrophyIcon className="h-4 w-4" />,
+  },
 ];
+
+function isNavActive(current: AppRoute, item: AppRoute): boolean {
+  if (item.name === "matches") return current.name === "matches" || current.name === "match";
+  return current.name === item.name;
+}
 
 export function AppShell({ route, onNavigate, statusSlot, children }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -54,9 +63,9 @@ export function AppShell({ route, onNavigate, statusSlot, children }: AppShellPr
               <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
                 {NAV_ITEMS.map((item) => (
                   <NavItem
-                    key={item.route}
-                    href={item.route}
-                    active={route === item.route}
+                    key={item.target.name}
+                    target={item.target}
+                    active={isNavActive(route, item.target)}
                     onNavigate={handleNavigate}
                     icon={item.icon}
                     layout="desktop"
@@ -92,9 +101,9 @@ export function AppShell({ route, onNavigate, statusSlot, children }: AppShellPr
             <PageContainer className="py-3 flex flex-col gap-1">
               {NAV_ITEMS.map((item) => (
                 <NavItem
-                  key={item.route}
-                  href={item.route}
-                  active={route === item.route}
+                  key={item.target.name}
+                  target={item.target}
+                  active={isNavActive(route, item.target)}
                   onNavigate={handleNavigate}
                   icon={item.icon}
                   layout="mobile"
@@ -122,7 +131,7 @@ export function AppShell({ route, onNavigate, statusSlot, children }: AppShellPr
             Krikbuzz Live — Real-time cricket match centre with grounded AI.
           </p>
           <p className="text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            India AI Open 2026 · App Shell Foundation (Module 14)
+            India AI Open 2026 · Live Match Centre (Module 15)
           </p>
         </PageContainer>
       </footer>

@@ -22,7 +22,7 @@ export function LeaderboardPage({ onNavigate }: LeaderboardPageProps) {
         title="Predictions & leaderboard arrive in Module 16"
         description="This destination is wired in the app shell and ready for the live predictions and rankings UI. No placeholder standings are fabricated."
         action={
-          <Button variant="secondary" onClick={() => onNavigate("/")}>
+          <Button variant="secondary" onClick={() => onNavigate({ name: "home" })}>
             Back to Home
           </Button>
         }

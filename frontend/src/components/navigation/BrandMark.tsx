@@ -1,17 +1,18 @@
-import type { AppRoute } from "../../lib/router";
+import { routeToPath, type AppRoute } from "../../lib/router";
 
 export interface BrandMarkProps {
   onNavigate: (route: AppRoute) => void;
 }
 
 export function BrandMark({ onNavigate }: BrandMarkProps) {
+  const home: AppRoute = { name: "home" };
   return (
     <a
-      href="/"
+      href={routeToPath(home)}
       onClick={(e) => {
         if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
-          onNavigate("/");
+          onNavigate(home);
         }
       }}
       aria-label="Krikbuzz Live home"

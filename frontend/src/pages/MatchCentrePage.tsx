@@ -1,0 +1,282 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PageContainer } from "../components/layout/PageContainer";
+import { BattingScorecardTable } from "../components/match/BattingScorecardTable";
+import { BowlingScorecardTable } from "../components/match/BowlingScorecardTable";
+import { CurrentCreaseCard } from "../components/match/CurrentCreaseCard";
+import { InningsSelector } from "../components/match/InningsSelector";
+import { LiveScoreboard } from "../components/match/LiveScoreboard";
+import { MatchHeader } from "../components/match/MatchHeader";
+import { RecentBallTimeline } from "../components/match/RecentBallTimeline";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
+import { MatchesIcon } from "../components/ui/Icons";
+import { LoadingIndicator } from "../components/ui/LoadingIndicator";
+import { useMatchSocket } from "../hooks/useMatchSocket";
+import { ApiError, fetchMatchDetail } from "../lib/api";
+import type { AppRoute } from "../lib/router";
+import type { BallEvent, MatchDetailResponse } from "../types/match";
+
+export interface MatchCentrePageProps {
+  matchId: string;
+  onNavigate: (route: AppRoute) => void;
+}
+
+const MAX_RECENT_BALLS = 18;
+
+export function MatchCentrePage({ matchId, onNavigate }: MatchCentrePageProps) {
+  const [match, setMatch] = useState<MatchDetailResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [selectedInningsNo, setSelectedInningsNo] = useState<number | null>(null);
+  const [recentBalls, setRecentBalls] = useState<BallEvent[]>([]);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const refreshingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const loadSnapshot = useCallback(
+    async (opts?: { silent?: boolean; signal?: AbortSignal }): Promise<number | null> => {
+      if (opts?.silent && refreshingRef.current) return null;
+      refreshingRef.current = true;
+      if (!opts?.silent) {
+        setLoading(true);
+        setErrorMessage(null);
+        setErrorStatus(null);
+      }
+      try {
+        const data = await fetchMatchDetail(matchId, opts?.signal);
+        if (!mountedRef.current || opts?.signal?.aborted) return null;
+        setMatch(data);
+        setErrorMessage(null);
+        setErrorStatus(null);
+
+        // Pick active innings on first load or if previously selected innings disappeared.
+        setSelectedInningsNo((prev) => {
+          if (prev !== null && data.innings.some((i) => i.inningsNo === prev)) {
+            // Auto-follow live transition only if user was already watching the previous live innings.
+            return prev;
+          }
+          return data.activeInningsNo ?? data.innings[data.innings.length - 1]?.inningsNo ?? null;
+        });
+
+        // Seed recent balls from active innings's currentOverDeliveries when empty.
+        const activeInn =
+          data.innings.find((i) => i.inningsNo === data.activeInningsNo) ??
+          data.innings[data.innings.length - 1];
+        if (activeInn && activeInn.currentOverDeliveries.length > 0) {
+          setRecentBalls((prev) => {
+            if (prev.length === 0) return activeInn.currentOverDeliveries.slice(-MAX_RECENT_BALLS);
+            const seen = new Set(prev.map((b) => b.seq));
+            const merged = [...prev];
+            for (const b of activeInn.currentOverDeliveries) {
+              if (!seen.has(b.seq)) {
+                merged.push(b);
+                seen.add(b.seq);
+              }
+            }
+            return merged.sort((a, b) => a.seq - b.seq).slice(-MAX_RECENT_BALLS);
+          });
+        }
+        return data.lastSeq;
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return null;
+        if (!mountedRef.current) return null;
+        if (!opts?.silent) {
+          if (err instanceof ApiError) {
+            setErrorStatus(err.status);
+            setErrorMessage(err.message);
+          } else {
+            setErrorStatus(null);
+            setErrorMessage(err instanceof Error ? err.message : "Failed to load match.");
+          }
+        }
+        return null;
+      } finally {
+        refreshingRef.current = false;
+        if (mountedRef.current && !opts?.silent && !opts?.signal?.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [matchId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSnapshot({ silent: false, signal: controller.signal });
+    return () => controller.abort();
+  }, [loadSnapshot, reloadTick]);
+
+  const handleBallEvent = useCallback(
+    (ball: BallEvent) => {
+      setRecentBalls((prev) => {
+        if (prev.some((b) => b.seq === ball.seq)) return prev;
+        return [...prev, ball].sort((a, b) => a.seq - b.seq).slice(-MAX_RECENT_BALLS);
+      });
+
+      // Immediately reflect authoritative post-ball scoreboard snapshot for live innings.
+      setMatch((prev) => {
+        if (!prev) return prev;
+        if (ball.transition !== null || ball.cycleResult !== null || ball.cycle !== prev.cycle) {
+          return { ...prev, lastSeq: Math.max(prev.lastSeq, ball.seq) };
+        }
+        return {
+          ...prev,
+          lastSeq: Math.max(prev.lastSeq, ball.seq),
+          innings: prev.innings.map((inn) =>
+            inn.inningsNo === ball.innings
+              ? {
+                  ...inn,
+                  totalRuns: ball.scoreboard.runs,
+                  wickets: ball.scoreboard.wickets,
+                  legalDeliveries: ball.scoreboard.legalDeliveries,
+                  overs: ball.scoreboard.overs,
+                  runRate: ball.scoreboard.runRate,
+                  target: ball.scoreboard.target,
+                }
+              : inn,
+          ),
+        };
+      });
+
+      // Refresh authoritative scorecards/striker/bowler/transitions silently from backend.
+      void loadSnapshot({ silent: true });
+    },
+    [loadSnapshot],
+  );
+
+  const handleGapDetected = useCallback(async (): Promise<number | null> => {
+    return await loadSnapshot({ silent: true });
+  }, [loadSnapshot]);
+
+  const { connectionState, lastSeq, reconnectNow } = useMatchSocket({
+    matchId,
+    initialSeq: match?.lastSeq ?? null,
+    enabled: match !== null && errorStatus !== 404,
+    onBallEvent: handleBallEvent,
+    onGapDetected: handleGapDetected,
+  });
+
+  if (loading) {
+    return (
+      <PageContainer>
+        <Card className="py-16 flex justify-center">
+          <LoadingIndicator label={`Loading match "${matchId}"...`} />
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  if (errorStatus === 404) {
+    return (
+      <PageContainer size="narrow">
+        <EmptyState
+          icon={<MatchesIcon className="h-6 w-6" />}
+          title="Match not found"
+          description={`No match exists with ID "${matchId}".`}
+          action={
+            <Button variant="primary" onClick={() => onNavigate({ name: "matches" })}>
+              Browse Matches
+            </Button>
+          }
+        />
+      </PageContainer>
+    );
+  }
+
+  if (errorMessage || !match) {
+    return (
+      <PageContainer size="narrow">
+        <ErrorState
+          title="Unable to load match"
+          description={errorMessage ?? "Unexpected error loading match data."}
+          onRetry={() => setReloadTick((n) => n + 1)}
+          retryLabel="Retry"
+        />
+      </PageContainer>
+    );
+  }
+
+  const displayedInnings =
+    match.innings.find((i) => i.inningsNo === selectedInningsNo) ??
+    match.innings.find((i) => i.inningsNo === match.activeInningsNo) ??
+    match.innings[match.innings.length - 1] ??
+    null;
+
+  const isViewingLiveInnings =
+    displayedInnings !== null &&
+    displayedInnings.inningsNo === match.activeInningsNo &&
+    displayedInnings.status === "in_progress";
+
+  const timelineDeliveries = isViewingLiveInnings
+    ? recentBalls.filter((b) => b.innings === displayedInnings.inningsNo && b.cycle === match.cycle)
+    : (displayedInnings?.currentOverDeliveries ?? []);
+
+  return (
+    <PageContainer className="flex flex-col gap-6">
+      <MatchHeader
+        match={match}
+        connectionState={connectionState}
+        lastSeq={Math.max(match.lastSeq, lastSeq)}
+        onBack={() => onNavigate({ name: "matches" })}
+        onReconnect={reconnectNow}
+      />
+
+      {match.innings.length === 0 ? (
+        <EmptyState
+          icon={<MatchesIcon className="h-6 w-6" />}
+          title="No innings data yet"
+          description="This match has not started an innings yet. Data will appear automatically once deliveries are recorded."
+        />
+      ) : (
+        <>
+          <InningsSelector
+            innings={match.innings}
+            selectedInningsNo={displayedInnings?.inningsNo ?? 1}
+            onSelect={setSelectedInningsNo}
+          />
+
+          {displayedInnings && (
+            <>
+              <LiveScoreboard
+                innings={displayedInnings}
+                oversPerInnings={match.oversPerInnings}
+                isLiveView={isViewingLiveInnings}
+              />
+
+              <RecentBallTimeline
+                deliveries={timelineDeliveries}
+                title={isViewingLiveInnings ? "Recent Balls" : "Final Over Deliveries"}
+              />
+
+              {isViewingLiveInnings && <CurrentCreaseCard innings={displayedInnings} />}
+
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+                <div className="xl:col-span-7">
+                  <BattingScorecardTable
+                    rows={displayedInnings.battingScorecard}
+                    strikerId={displayedInnings.strikerId}
+                    inningsStatus={displayedInnings.status}
+                  />
+                </div>
+                <div className="xl:col-span-5">
+                  <BowlingScorecardTable rows={displayedInnings.bowlingScorecard} />
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </PageContainer>
+  );
+}

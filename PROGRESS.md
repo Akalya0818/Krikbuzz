@@ -28,8 +28,8 @@
 | M11 | Asynchronous AI commentary | Dec 22 | `APPROVED` | `d853933` | 6-ball/15s worker, grounding validator, `ai` vs `template` |
 | M12 | Grounded Ask the Match | Dec 22 | `APPROVED` | `085a528` | RO snapshot evidence, grounding validator, 503/422/404 |
 | M13 | AI innings summary | Dec 23 | `APPROVED` | `17ac110` | Exactly 3 highlights, idempotent, concurrent-safe, template fallback |
-| M14 | Original design system & responsive app shell | Dec 23 | `AWAITING_REVIEW` | pending | Dark-first tokens, UI/cricket primitives, AppShell, SPA router; live browser 6-width check pending |
-| M15 | Live scoreboard, scorecard & ball timeline | Dec 23 | `NOT_STARTED` | — | Real backend data only |
+| M14 | Original design system & responsive app shell | Dec 23 | `APPROVED` | `5ee2809` | Dark-first tokens, UI/cricket primitives, AppShell, SPA router |
+| M15 | Live scoreboard, scorecard & ball timeline | Dec 23 | `AWAITING_REVIEW` | pending | Live `/matches` & `/matches/:id`, WS hook w/ gap resync, 16/16 tests |
 | M16 | Prediction, leaderboard & chat interfaces | Dec 23 | `NOT_STARTED` | — | Always sends `cycle` on predictions |
 | M17 | AI commentary, Q&A & summary interfaces | Dec 23 | `NOT_STARTED` | — | Distinct AI vs template badges |
 | M18 | Accessibility, loading, error & connection states | Dec 23 | `NOT_STARTED` | — | Skeletons, offline/reconnecting, a11y |

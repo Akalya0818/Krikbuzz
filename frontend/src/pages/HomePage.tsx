@@ -32,7 +32,7 @@ export function HomePage({ health, onRetryHealth, onNavigate }: HomePageProps) {
       <section className="rounded-[var(--kb-radius-lg)] border border-[var(--kb-border)] bg-[var(--kb-surface)] p-6 sm:p-8 lg:p-10 shadow-[var(--kb-shadow-md)]">
         <div className="max-w-2xl">
           <Badge variant="upcoming" icon={<ClockIcon className="h-3.5 w-3.5" />}>
-            Module 14 · Design Foundation
+            Module 15 · Live Match Centre
           </Badge>
           <h1 className="mt-4 text-[var(--kb-text-display)] font-bold leading-[1.1] text-[var(--kb-text-primary)]">
             Live cricket, engineered for every ball.
@@ -42,12 +42,12 @@ export function HomePage({ health, onRetryHealth, onNavigate }: HomePageProps) {
             grounded AI commentary, predictions, and moderated fan chat.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Button variant="primary" size="lg" onClick={() => onNavigate("/matches")}>
-              Explore Matches
+            <Button variant="primary" size="lg" onClick={() => onNavigate({ name: "match", matchId: "demo" })}>
+              Open Live Demo Match
               <ArrowRightIcon className="h-4 w-4" />
             </Button>
-            <Button variant="outline" size="lg" onClick={() => onNavigate("/leaderboard")}>
-              View Leaderboard
+            <Button variant="outline" size="lg" onClick={() => onNavigate({ name: "matches" })}>
+              Browse Matches
             </Button>
           </div>
         </div>

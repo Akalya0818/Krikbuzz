@@ -6,6 +6,7 @@ import { clientEnv } from "./lib/env";
 import { useAppRoute } from "./lib/router";
 import { HomePage, type HealthState } from "./pages/HomePage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
+import { MatchCentrePage } from "./pages/MatchCentrePage";
 import { MatchesPage } from "./pages/MatchesPage";
 
 export function App() {
@@ -69,11 +70,14 @@ export function App() {
 
   return (
     <AppShell route={route} onNavigate={navigate} statusSlot={statusChip}>
-      {route === "/" && (
+      {route.name === "home" && (
         <HomePage health={health} onRetryHealth={retryHealth} onNavigate={navigate} />
       )}
-      {route === "/matches" && <MatchesPage onNavigate={navigate} />}
-      {route === "/leaderboard" && <LeaderboardPage onNavigate={navigate} />}
+      {route.name === "matches" && <MatchesPage onNavigate={navigate} />}
+      {route.name === "match" && (
+        <MatchCentrePage key={route.matchId} matchId={route.matchId} onNavigate={navigate} />
+      )}
+      {route.name === "leaderboard" && <LeaderboardPage onNavigate={navigate} />}
     </AppShell>
   );
 }

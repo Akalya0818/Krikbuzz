@@ -58,9 +58,16 @@ describe("App shell and routing", () => {
   });
 
   it("navigates between Home, Matches, and Leaderboard with aria-current", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ status: "ok" }), { status: 200 }),
-    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/health")) {
+        return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+      }
+      if (url.endsWith("/api/matches")) {
+        return new Response(JSON.stringify({ matches: [] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    });
 
     render(<App />);
     await waitFor(() => {
@@ -72,7 +79,9 @@ describe("App shell and routing", () => {
 
     fireEvent.click(nav.querySelector('a[href="/matches"]')!);
     expect(window.location.pathname).toBe("/matches");
-    expect(screen.getByRole("heading", { name: /match centre arrives in module 15/i })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /no matches available/i })).toBeVisible();
+    });
     expect(nav.querySelector('a[href="/matches"]')).toHaveAttribute("aria-current", "page");
 
     fireEvent.click(nav.querySelector('a[href="/leaderboard"]')!);

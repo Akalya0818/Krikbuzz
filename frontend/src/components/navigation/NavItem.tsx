@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import type { AppRoute } from "../../lib/router";
+import { routeToPath, type AppRoute } from "../../lib/router";
 
 export interface NavItemProps {
-  href: AppRoute;
+  target: AppRoute;
   active: boolean;
   onNavigate: (route: AppRoute) => void;
   icon?: ReactNode;
@@ -12,7 +12,7 @@ export interface NavItemProps {
 }
 
 export function NavItem({
-  href,
+  target,
   active,
   onNavigate,
   icon,
@@ -21,12 +21,12 @@ export function NavItem({
 }: NavItemProps) {
   return (
     <a
-      href={href}
+      href={routeToPath(target)}
       aria-current={active ? "page" : undefined}
       onClick={(e) => {
         if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
-          onNavigate(href);
+          onNavigate(target);
         }
       }}
       className={cn(

@@ -2,6 +2,13 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.15.0] — 2026-12-24 (Module 15)
+### Added
+- Strongly typed match API client (`frontend/src/types/match.ts`, `frontend/src/lib/api.ts`) integrating `GET /api/matches`, `GET /api/matches/:id`, and `GET /api/matches/:id/balls?since=<seq>` with `AbortSignal`, typed `ApiError`, and runtime shape checks.
+- Race-safe WebSocket hook (`frontend/src/hooks/useMatchSocket.ts`) connecting to `/ws?matchId=<id>&since=<seq>` with deduplication, sequence-gap detection & REST snapshot resync, honest connection states (`connecting`/`connected`/`reconnecting`/`resynchronizing`/`disconnected`), exponential backoff, and clean unmount teardown.
+- Live Match Centre components (`MatchHeader`, `ConnectionStatusBadge`, `LiveScoreboard`, `CurrentCreaseCard`, `RecentBallTimeline`, `BattingScorecardTable`, `BowlingScorecardTable`, `InningsSelector`) and `MatchCentrePage` (`/matches/:matchId`) + real `MatchesPage` (`/matches`).
+- Comprehensive unit/API/WS/component test suite (`16/16` Vitest passing, zero warnings), clean `tsc -b && vite build`, and live backend CORS/REST/WS contract smoke test.
+
 ## [0.14.0] — 2026-12-24 (Module 14)
 ### Added
 - Original dark-first Krikbuzz Live design token system (`frontend/src/styles/tokens.css`, mapped into Tailwind v4 `@theme` in `frontend/src/index.css`) covering midnight navy surfaces, vivid cricket emerald primary accent, restrained electric blue secondary accent, semantic status tokens, `Space Grotesk` / `Inter` / `JetBrains Mono` typography with fallbacks, spacing, radius, elevation, motion, focus-visible ring, and `prefers-reduced-motion` support.

@@ -1,6 +1,6 @@
 # Module 15 — Live Match Centre UI
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED` (commit `c7acef3`, WS interleaved-lane verification test included in M16 commit)  
 **Target Date:** Dec 23, 2026  
 
 ## 1. Objective

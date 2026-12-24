@@ -66,6 +66,12 @@ describe("App shell and routing", () => {
       if (url.endsWith("/api/matches")) {
         return new Response(JSON.stringify({ matches: [] }), { status: 200 });
       }
+      if (url.includes("/leaderboard")) {
+        return new Response(
+          JSON.stringify({ matchId: "demo", rankingMode: "sequential_tiebreak", entries: [] }),
+          { status: 200 },
+        );
+      }
       return new Response("Not found", { status: 404 });
     });
 
@@ -86,9 +92,9 @@ describe("App shell and routing", () => {
 
     fireEvent.click(nav.querySelector('a[href="/leaderboard"]')!);
     expect(window.location.pathname).toBe("/leaderboard");
-    expect(
-      screen.getByRole("heading", { name: /predictions & leaderboard arrive in module 16/i }),
-    ).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /standings · demo/i })).toBeVisible();
+    });
   });
 
   it("toggles mobile menu with aria-expanded and closes on Escape", async () => {

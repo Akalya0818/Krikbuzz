@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ChatPanel } from "../components/chat/ChatPanel";
+import { SectionHeading } from "../components/layout/SectionHeading";
 import { PageContainer } from "../components/layout/PageContainer";
+import { LeaderboardTable } from "../components/leaderboard/LeaderboardTable";
 import { BattingScorecardTable } from "../components/match/BattingScorecardTable";
 import { BowlingScorecardTable } from "../components/match/BowlingScorecardTable";
 import { CurrentCreaseCard } from "../components/match/CurrentCreaseCard";
@@ -7,6 +10,7 @@ import { InningsSelector } from "../components/match/InningsSelector";
 import { LiveScoreboard } from "../components/match/LiveScoreboard";
 import { MatchHeader } from "../components/match/MatchHeader";
 import { RecentBallTimeline } from "../components/match/RecentBallTimeline";
+import { PredictionCard } from "../components/predictions/PredictionCard";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -14,18 +18,23 @@ import { ErrorState } from "../components/ui/ErrorState";
 import { MatchesIcon } from "../components/ui/Icons";
 import { LoadingIndicator } from "../components/ui/LoadingIndicator";
 import { useMatchSocket } from "../hooks/useMatchSocket";
-import { ApiError, fetchMatchDetail } from "../lib/api";
+import { ApiError, fetchLeaderboard, fetchMatchDetail } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import type { AppRoute } from "../lib/router";
+import type { ChatMessageItem, LeaderboardEntry } from "../types/engagement";
 import type { BallEvent, MatchDetailResponse } from "../types/match";
 
 export interface MatchCentrePageProps {
   matchId: string;
   onNavigate: (route: AppRoute) => void;
+  onOpenAuth?: () => void;
 }
 
 const MAX_RECENT_BALLS = 18;
+const MAX_WS_CHAT_BUFFER = 100;
 
-export function MatchCentrePage({ matchId, onNavigate }: MatchCentrePageProps) {
+export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentrePageProps) {
+  const { user } = useAuth();
   const [match, setMatch] = useState<MatchDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
@@ -34,8 +43,16 @@ export function MatchCentrePage({ matchId, onNavigate }: MatchCentrePageProps) {
   const [recentBalls, setRecentBalls] = useState<BallEvent[]>([]);
   const [reloadTick, setReloadTick] = useState(0);
 
+  // Fan engagement state (M16) — updated via the single shared MatchCentre WebSocket.
+  const [incomingChat, setIncomingChat] = useState<ChatMessageItem[]>([]);
+  const [predictionRefreshTick, setPredictionRefreshTick] = useState(0);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+
   const refreshingRef = useRef(false);
   const mountedRef = useRef(true);
+  const noopAuth = useCallback(() => {}, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -155,9 +172,55 @@ export function MatchCentrePage({ matchId, onNavigate }: MatchCentrePageProps) {
     [loadSnapshot],
   );
 
+  const loadLeaderboard = useCallback(
+    async (opts?: { silent?: boolean; signal?: AbortSignal }) => {
+      if (!opts?.silent) {
+        setLeaderboardLoading(true);
+        setLeaderboardError(null);
+      }
+      try {
+        const res = await fetchLeaderboard(matchId, opts?.signal);
+        if (!mountedRef.current || opts?.signal?.aborted) return;
+        setLeaderboardEntries(res.entries);
+        setLeaderboardError(null);
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+        if (!mountedRef.current || opts?.silent) return;
+        setLeaderboardError(err instanceof ApiError ? err.message : "Failed to load leaderboard.");
+      } finally {
+        if (mountedRef.current && !opts?.silent && !opts?.signal?.aborted) {
+          setLeaderboardLoading(false);
+        }
+      }
+    },
+    [matchId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadLeaderboard({ silent: false, signal: controller.signal });
+    return () => controller.abort();
+  }, [loadLeaderboard]);
+
   const handleGapDetected = useCallback(async (): Promise<number | null> => {
     return await loadSnapshot({ silent: true });
   }, [loadSnapshot]);
+
+  const handleChatMessage = useCallback((msg: ChatMessageItem) => {
+    setIncomingChat((prev) => {
+      if (prev.some((m) => m.id === msg.id)) return prev;
+      return [...prev, msg].slice(-MAX_WS_CHAT_BUFFER);
+    });
+  }, []);
+
+  const handlePredictionSettled = useCallback(() => {
+    setPredictionRefreshTick((n) => n + 1);
+  }, []);
+
+  const handleLeaderboardEvent = useCallback(() => {
+    // Re-fetch authoritative standings from the backend rather than ranking client-side.
+    void loadLeaderboard({ silent: true });
+  }, [loadLeaderboard]);
 
   const { connectionState, lastSeq, reconnectNow } = useMatchSocket({
     matchId,
@@ -165,6 +228,9 @@ export function MatchCentrePage({ matchId, onNavigate }: MatchCentrePageProps) {
     enabled: match !== null && errorStatus !== 404,
     onBallEvent: handleBallEvent,
     onGapDetected: handleGapDetected,
+    onChatMessage: handleChatMessage,
+    onPredictionSettled: handlePredictionSettled,
+    onLeaderboardEvent: handleLeaderboardEvent,
   });
 
   if (loading) {
@@ -277,6 +343,38 @@ export function MatchCentrePage({ matchId, onNavigate }: MatchCentrePageProps) {
           )}
         </>
       )}
+
+      <section aria-label="Fan engagement" className="flex flex-col gap-5 pt-2">
+        <SectionHeading
+          eyebrow="Fan Engagement"
+          title="Predictions, Leaderboard & Live Chat"
+          description="Predict upcoming overs, track backend-ranked standings, and chat with moderated fans."
+        />
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="flex flex-col gap-6 xl:col-span-7">
+            <PredictionCard
+              match={match}
+              refreshTrigger={predictionRefreshTick}
+              onOpenAuth={onOpenAuth ?? noopAuth}
+            />
+            <LeaderboardTable
+              entries={leaderboardEntries}
+              currentUserId={user?.id ?? null}
+              loading={leaderboardLoading}
+              error={leaderboardError}
+              onRetry={() => void loadLeaderboard({ silent: false })}
+            />
+          </div>
+          <div className="xl:col-span-5">
+            <ChatPanel
+              matchId={match.id}
+              incomingMessages={incomingChat}
+              onOpenAuth={onOpenAuth ?? noopAuth}
+            />
+          </div>
+        </div>
+      </section>
     </PageContainer>
   );
 }

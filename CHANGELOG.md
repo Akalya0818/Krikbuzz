@@ -2,6 +2,16 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.16.0] — 2026-12-24 (Module 16)
+### Added
+- Frontend authentication context & accessible dialog (`frontend/src/lib/auth.tsx`, `frontend/src/components/auth/AuthModal.tsx`) wired to `POST /api/auth/signup`, `POST /api/auth/login`, and `GET /api/auth/me` with `localStorage` session verification and safe header `authSlot` in `AppShell`.
+- Typed engagement API & WS contracts (`frontend/src/types/engagement.ts`, `frontend/src/lib/api.ts`) including `Retry-After` parsing on `ApiError`.
+- Predictions UI (`PredictionCard`, `PredictionOption`, `PredictionResult`, `PredictionStatusBadge`) always sending explicit `cycle`, locking overs on any committed delivery (including illegal wides/no-balls), handling `201`/`401`/`409`/`422`, and refreshing on WS `prediction_settled`.
+- Leaderboard UI (`LeaderboardTable`, `LeaderboardHeader`, `LeaderboardRow`) and real `LeaderboardPage` (`/leaderboard`) preserving exact backend `sequential_tiebreak` ranking, highlighting only the authenticated user, and refreshing authoritatively on WS `leaderboard`.
+- Fan Chat UI (`ChatPanel`, `ChatComposer`, `ChatMessageList`, `ChatMessage`, `ModerationFeedback`) with XSS-safe plain-text JSX rendering, `500`-char composer, chronological ID deduplication, `422` non-published rejection feedback, `429` live `Retry-After` cooldown, and `503` fail-closed moderation outage state.
+- Extended single shared `useMatchSocket` hook with `onChatMessage`, `onPredictionSettled`, and `onLeaderboardEvent` callbacks without ever mutating the ball-only `lastSeqRef` cursor.
+- Comprehensive M16 + interleaved-lane WS tests (`26/26` Vitest passing, clean `tsc -b && vite build`, `DIST_SECRET_SCAN_CLEAN`) and live Docker API smoke verification (`201` prediction, `409` dup, `200` leaderboard, `503` unkeyed fail-closed chat).
+
 ## [0.15.0] — 2026-12-24 (Module 15)
 ### Added
 - Strongly typed match API client (`frontend/src/types/match.ts`, `frontend/src/lib/api.ts`) integrating `GET /api/matches`, `GET /api/matches/:id`, and `GET /api/matches/:id/balls?since=<seq>` with `AbortSignal`, typed `ApiError`, and runtime shape checks.

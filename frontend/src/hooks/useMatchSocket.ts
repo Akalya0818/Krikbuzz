@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isValidBallEvent } from "../lib/api";
 import { clientEnv } from "../lib/env";
+import type {
+  ChatMessageItem,
+  LeaderboardWsEvent,
+  PredictionSettledEvent,
+} from "../types/engagement";
 import type { BallEvent, WsConnectionState } from "../types/match";
 
 export interface UseMatchSocketOptions {
@@ -9,6 +14,9 @@ export interface UseMatchSocketOptions {
   enabled: boolean;
   onBallEvent: (event: BallEvent) => void;
   onGapDetected: (expectedSeq: number, receivedSeq: number) => Promise<number | null>;
+  onChatMessage?: (message: ChatMessageItem) => void;
+  onPredictionSettled?: (event: PredictionSettledEvent) => void;
+  onLeaderboardEvent?: (event: LeaderboardWsEvent) => void;
 }
 
 const MAX_BACKOFF_MS = 8000;
@@ -19,6 +27,9 @@ export function useMatchSocket({
   enabled,
   onBallEvent,
   onGapDetected,
+  onChatMessage,
+  onPredictionSettled,
+  onLeaderboardEvent,
 }: UseMatchSocketOptions) {
   const [connectionState, setConnectionState] = useState<WsConnectionState>(
     enabled ? "connecting" : "disconnected",
@@ -29,6 +40,9 @@ export function useMatchSocket({
   const lastSeqRef = useRef<number>(initialSeq ?? 0);
   const onBallRef = useRef(onBallEvent);
   const onGapRef = useRef(onGapDetected);
+  const onChatRef = useRef(onChatMessage);
+  const onSettledRef = useRef(onPredictionSettled);
+  const onLeaderboardRef = useRef(onLeaderboardEvent);
   const resyncingRef = useRef(false);
   const retryTimerRef = useRef<number | null>(null);
   const manualRetryRef = useRef<(() => void) | null>(null);
@@ -40,6 +54,18 @@ export function useMatchSocket({
   useEffect(() => {
     onGapRef.current = onGapDetected;
   }, [onGapDetected]);
+
+  useEffect(() => {
+    onChatRef.current = onChatMessage;
+  }, [onChatMessage]);
+
+  useEffect(() => {
+    onSettledRef.current = onPredictionSettled;
+  }, [onPredictionSettled]);
+
+  useEffect(() => {
+    onLeaderboardRef.current = onLeaderboardEvent;
+  }, [onLeaderboardEvent]);
 
   // Keep lastSeqRef in sync when authoritative REST snapshot advances it.
   useEffect(() => {
@@ -110,7 +136,33 @@ export function useMatchSocket({
         }
         if (typeof parsed !== "object" || parsed === null) return;
         const msgType = (parsed as { type?: unknown }).type;
-        // Ignore ping and non-ball lanes (chat/commentary/leaderboard UI arrive in M16/M17).
+        // Non-ball lanes NEVER modify the ball-only sequence cursor (lastSeqRef).
+        if (msgType === "chat") {
+          const msg = (parsed as { message?: unknown }).message;
+          if (
+            typeof msg === "object" &&
+            msg !== null &&
+            typeof (msg as ChatMessageItem).id === "string" &&
+            typeof (msg as ChatMessageItem).text === "string" &&
+            (msg as ChatMessageItem).matchId === matchId
+          ) {
+            onChatRef.current?.(msg as ChatMessageItem);
+          }
+          return;
+        }
+        if (msgType === "prediction_settled") {
+          if ((parsed as { matchId?: unknown }).matchId === matchId) {
+            onSettledRef.current?.(parsed as PredictionSettledEvent);
+          }
+          return;
+        }
+        if (msgType === "leaderboard") {
+          if ((parsed as { matchId?: unknown }).matchId === matchId) {
+            onLeaderboardRef.current?.(parsed as LeaderboardWsEvent);
+          }
+          return;
+        }
+        // Ignore ping and unknown non-ball event types.
         if (msgType !== "ball") return;
         if (!isValidBallEvent(parsed) || parsed.matchId !== matchId) return;
 

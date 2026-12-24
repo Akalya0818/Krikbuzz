@@ -10,6 +10,7 @@ export interface AppShellProps {
   route: AppRoute;
   onNavigate: (route: AppRoute) => void;
   statusSlot?: ReactNode;
+  authSlot?: ReactNode;
   children: ReactNode;
 }
 
@@ -28,7 +29,7 @@ function isNavActive(current: AppRoute, item: AppRoute): boolean {
   return current.name === item.name;
 }
 
-export function AppShell({ route, onNavigate, statusSlot, children }: AppShellProps) {
+export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -78,6 +79,7 @@ export function AppShell({ route, onNavigate, statusSlot, children }: AppShellPr
 
             <div className="flex items-center gap-2 shrink-0">
               {statusSlot && <div className="hidden sm:flex items-center">{statusSlot}</div>}
+              {authSlot && <div className="hidden sm:flex items-center">{authSlot}</div>}
               <div className="md:hidden">
                 <IconButton
                   label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -111,9 +113,10 @@ export function AppShell({ route, onNavigate, statusSlot, children }: AppShellPr
                   {item.label}
                 </NavItem>
               ))}
-              {statusSlot && (
-                <div className="mt-2 border-t border-[var(--kb-border)] pt-3 px-4 sm:hidden">
+              {(statusSlot || authSlot) && (
+                <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-[var(--kb-border)] pt-3 px-4 sm:hidden">
                   {statusSlot}
+                  {authSlot}
                 </div>
               )}
             </PageContainer>
@@ -131,7 +134,7 @@ export function AppShell({ route, onNavigate, statusSlot, children }: AppShellPr
             Krikbuzz Live — Real-time cricket match centre with grounded AI.
           </p>
           <p className="text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            India AI Open 2026 · Live Match Centre (Module 15)
+            India AI Open 2026 · Predictions, Leaderboard &amp; Fan Chat (Module 16)
           </p>
         </PageContainer>
       </footer>

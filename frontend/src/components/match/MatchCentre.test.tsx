@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMatchSocket } from "../../hooks/useMatchSocket";
 import { ApiError, fetchMatchDetail, fetchMatches } from "../../lib/api";
+import { AuthProvider } from "../../lib/auth";
 import { parseRoute } from "../../lib/router";
 import { MatchCentrePage } from "../../pages/MatchCentrePage";
 import type { BallEvent, InningsDetail, MatchDetailResponse } from "../../types/match";
@@ -340,13 +341,151 @@ describe("useMatchSocket and MatchCentrePage live integration", () => {
     expect(ws.closed).toBe(true);
   });
 
+  it("handles interleaved commentary/chat/settlement/ping lanes without false resync and reconnects from exact cursor", async () => {
+    vi.useFakeTimers();
+    const applied: number[] = [];
+    const onGap = vi.fn(async () => 16);
+
+    function Harness() {
+      const { connectionState, lastSeq } = useMatchSocket({
+        matchId: "demo",
+        initialSeq: 10,
+        enabled: true,
+        onBallEvent: (b) => applied.push(b.seq),
+        onGapDetected: onGap,
+      });
+      return (
+        <div>
+          <span data-testid="state">{connectionState}</span>
+          <span data-testid="seq">{lastSeq}</span>
+        </div>
+      );
+    }
+
+    try {
+      const { unmount } = render(<Harness />);
+      const ws1 = MockWebSocket.instances[0];
+      expect(ws1.url).toContain("since=10");
+      act(() => ws1.open());
+
+      // Interleave every non-ball event lane between consecutive balls 11 -> 12 -> 13.
+      act(() => {
+        ws1.emit(makeBall({ seq: 11 }));
+        ws1.emit({
+          type: "commentary",
+          v: 1,
+          matchId: "demo",
+          seq: 11,
+          source: "ai",
+          model: "test-model",
+          text: "Crisp shot through cover.",
+          createdAt: "2026-12-24T08:00:01+00:00",
+        });
+        ws1.emit({
+          type: "chat",
+          message: {
+            id: "chat-1",
+            matchId: "demo",
+            userId: "u1",
+            name: "Fan",
+            text: "What a shot!",
+            createdAt: "2026-12-24T08:00:02+00:00",
+          },
+        });
+        ws1.emit({ type: "ping", ts: "2026-12-24T08:00:03+00:00" });
+        ws1.emit(makeBall({ seq: 12 }));
+        ws1.emit({
+          type: "prediction_settled",
+          v: 1,
+          matchId: "demo",
+          cycle: 1,
+          innings: 2,
+          over: 2,
+          actualRuns: 8,
+          actualBucket: "6-10",
+          settledCount: 1,
+          seq: 12,
+          createdAt: "2026-12-24T08:00:04+00:00",
+        });
+        ws1.emit({
+          type: "leaderboard",
+          v: 1,
+          matchId: "demo",
+          cycle: 1,
+          innings: 2,
+          over: 2,
+          seq: 12,
+          entries: [],
+          createdAt: "2026-12-24T08:00:04+00:00",
+        });
+        ws1.emit(makeBall({ seq: 12 })); // duplicate ball must not double-apply
+        ws1.emit(makeBall({ seq: 13 }));
+      });
+
+      expect(applied).toEqual([11, 12, 13]);
+      expect(onGap).not.toHaveBeenCalled();
+      expect(screen.getByTestId("state")).toHaveTextContent("connected");
+      expect(screen.getByTestId("seq")).toHaveTextContent("13");
+
+      // Unexpected disconnect -> backoff reconnect resumes strictly from since=13.
+      act(() => ws1.close());
+      expect(screen.getByTestId("state")).toHaveTextContent("reconnecting");
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(MockWebSocket.instances).toHaveLength(2);
+      const ws2 = MockWebSocket.instances[1];
+      expect(ws2.url).toContain("matchId=demo&since=13");
+      act(() => ws2.open());
+
+      // Replayed duplicates after reconnect ignored; consecutive ball 14 applies cleanly.
+      act(() => {
+        ws2.emit(makeBall({ seq: 12 }));
+        ws2.emit(makeBall({ seq: 13 }));
+        ws2.emit(makeBall({ seq: 14 }));
+      });
+      expect(applied).toEqual([11, 12, 13, 14]);
+      expect(onGap).not.toHaveBeenCalled();
+      expect(screen.getByTestId("seq")).toHaveTextContent("14");
+
+      // Genuine ball gap (14 -> 17) triggers REST snapshot recovery.
+      await act(async () => {
+        ws2.emit(makeBall({ seq: 17 }));
+        await Promise.resolve();
+      });
+      expect(onGap).toHaveBeenCalledTimes(1);
+      expect(onGap).toHaveBeenCalledWith(15, 17);
+      expect(screen.getByTestId("seq")).toHaveTextContent("17");
+      expect(applied).toEqual([11, 12, 13, 14, 17]);
+
+      unmount();
+      expect(ws2.closed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("loads match, applies live ball event, switches innings, and handles 404", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify(makeDetail()), { status: 200 }),
-    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/leaderboard")) {
+        return new Response(
+          JSON.stringify({ matchId: "demo", rankingMode: "sequential_tiebreak", entries: [] }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/chat")) {
+        return new Response(JSON.stringify({ matchId: "demo", messages: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify(makeDetail()), { status: 200 });
+    });
     const onNavigate = vi.fn();
 
-    render(<MatchCentrePage matchId="demo" onNavigate={onNavigate} />);
+    render(
+      <AuthProvider>
+        <MatchCentrePage matchId="demo" onNavigate={onNavigate} />
+      </AuthProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText("Deccan Strikers vs Coastal Falcons")).toBeInTheDocument();
@@ -384,10 +523,24 @@ describe("useMatchSocket and MatchCentrePage live integration", () => {
   });
 
   it("renders Match not found state on 404", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify({ detail: "Match not found." }), { status: 404 }),
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/leaderboard")) {
+        return new Response(
+          JSON.stringify({ matchId: "missing", rankingMode: "sequential_tiebreak", entries: [] }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/chat")) {
+        return new Response(JSON.stringify({ matchId: "missing", messages: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ detail: "Match not found." }), { status: 404 });
+    });
+    render(
+      <AuthProvider>
+        <MatchCentrePage matchId="missing" onNavigate={vi.fn()} />
+      </AuthProvider>,
     );
-    render(<MatchCentrePage matchId="missing" onNavigate={vi.fn()} />);
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /match not found/i })).toBeInTheDocument();
     });

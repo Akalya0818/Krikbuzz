@@ -2,7 +2,7 @@
 
 **Competition:** India AI Open 2026 (Full Stack Developer – Build)  
 **Target Window:** Dec 21–26, 2026  
-**Last Updated:** 2026-12-21  
+**Last Updated:** 2026-12-24  
 
 ## Status Lifecycle
 `NOT_STARTED` → `PLANNED` → `AWAITING_APPROVAL` → `IN_PROGRESS` → `TESTING` → `AWAITING_REVIEW` → `APPROVED` | `BLOCKED`
@@ -29,8 +29,8 @@
 | M12 | Grounded Ask the Match | Dec 22 | `APPROVED` | `085a528` | RO snapshot evidence, grounding validator, 503/422/404 |
 | M13 | AI innings summary | Dec 23 | `APPROVED` | `17ac110` | Exactly 3 highlights, idempotent, concurrent-safe, template fallback |
 | M14 | Original design system & responsive app shell | Dec 23 | `APPROVED` | `5ee2809` | Dark-first tokens, UI/cricket primitives, AppShell, SPA router |
-| M15 | Live scoreboard, scorecard & ball timeline | Dec 23 | `AWAITING_REVIEW` | pending | Live `/matches` & `/matches/:id`, WS hook w/ gap resync, 16/16 tests |
-| M16 | Prediction, leaderboard & chat interfaces | Dec 23 | `NOT_STARTED` | — | Always sends `cycle` on predictions |
+| M15 | Live scoreboard, scorecard & ball timeline | Dec 23 | `APPROVED` | `c7acef3` | Live `/matches` & `/matches/:id`, ball-only `seq` WS hook verified |
+| M16 | Prediction, leaderboard & chat interfaces | Dec 23 | `AWAITING_REVIEW` | pending | Auth modal, cycle-safe predictions, backend leaderboard, moderated chat, 26/26 Vitest |
 | M17 | AI commentary, Q&A & summary interfaces | Dec 23 | `NOT_STARTED` | — | Distinct AI vs template badges |
 | M18 | Accessibility, loading, error & connection states | Dec 23 | `NOT_STARTED` | — | Skeletons, offline/reconnecting, a11y |
 | M19 | Contract tests, integration & Playwright E2E | Dec 24 | `NOT_STARTED` | — | Full suite against local stack |

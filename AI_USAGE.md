@@ -143,3 +143,15 @@ Honest log of where AI assistance is used during development, how outputs are ve
 - **Verification Performed:**
   - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`67 passed, 1 warning` in `35.03s`**.
   - Rebuilt `krikbuzz-backend` cleanly (`70.41 MiB`), verified live `404`/`422`/fail-closed `503` (`14.6 ms`), and measured live `demo` evidence packet (`74.0 ms`, `10` queries, `1,084` bytes).
+
+## Module 13 — AI Innings Summary (2026-12-24)
+
+- **AI Assistance Used:**
+  - Authored `app/schemas/summaries.py`, `app/ai/summaries.py`, `app/services/summaries.py`, `app/api/summaries.py`, `tests/test_summaries.py`, and mounted `summaries_router` in `main.py`.
+- **Issues Caught & Fixed During Verification:**
+  - Fixed import ordering (`I001`) in `app/api/summaries.py`.
+  - In `test_summaries.py`: added over-5 runs to the pure test fixture so the grounding validator accepts `"Over 5 yielded 16 runs"`; switched over-2 ball-1 dismissal to `bts[1]` (after end-of-over swap); used active striker lookup for the 10-wicket all-out sequence; replaced hardcoded over-1 runs in `good_responder` after our grounding validator caught `unsupported_stat:18` on innings 2!
+- **Verification Performed:**
+  - Inspected live `innings_summaries` table via `psql \d` (zero Alembic migration needed).
+  - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`70 passed, 1 warning` in `39.97s`**.
+  - Rebuilt `krikbuzz-backend` cleanly (`70.14 MiB`), verified live `demo` cycle `35` evidence (`118.3 ms`, `10` queries, `4,522` bytes), fallback `POST` (`63.1 ms`, `source="template"`), cached `POST` (`39.0 ms`, `cached=true`), and `GET` (`52.1 ms`).

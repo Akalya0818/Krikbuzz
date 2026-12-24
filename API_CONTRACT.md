@@ -131,6 +131,13 @@
   - Read-only `REPEATABLE READ` snapshot closed **before** invoking M10's `LLMProvider`.
   - Deterministic validator rejects wrong scores, targets, overs, unsupported stats, invented players, or prompt/secret leaks (`verified: false`, safe fallback `answer`). Unavailable facts return `supported: false`.
 
+### 7b. AI Innings Summary (Public)
+- `GET /api/matches/:id/summaries` → `200 OK` (lists persisted summaries for the latest cycles; zero LLM calls).
+- `GET /api/matches/:id/innings/:innings_no/summary?cycle=<n>` → `200 OK` (persisted summary, zero LLM calls), `404` unknown or not yet generated, `409` innings still `in_progress`.
+- `POST /api/matches/:id/innings/:innings_no/summary` (optional JSON body `{"cycle": <int>}`, `extra="forbid"`) → `200 OK` (idempotent; repeat or concurrent requests share the same persisted row with `0` duplicate LLM calls).
+  - Response includes **exactly 3** grounded `highlights`, `source` (`"ai"` | `"template"`), `model`, `cached`, `fallbackReason`, `overview`, `battingAnalysis`, `bowlingAnalysis`, `progression` (`phases`: powerplay/middle/death, `overByOver`, `fallOfWickets`), `turningPoints`, and `assessment`.
+  - Hallucinated LLM output or provider outage falls back cleanly to verified deterministic `source: "template"` (`model: null`).
+
 ## 8. Administrator
 - `POST /api/matches/:id/simulate` (Admin JWT required)
   - `401` unauthenticated/invalid token (`WWW-Authenticate: Bearer`)

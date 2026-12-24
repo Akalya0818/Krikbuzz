@@ -1,6 +1,6 @@
 # Module 12 — Grounded Ask the Match
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED`  
 **Target Date:** Dec 22, 2026  
 
 ## 1. Objective

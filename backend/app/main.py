@@ -18,6 +18,7 @@ from app.api.chat import router as chat_router
 from app.api.commentary import router as commentary_router
 from app.api.matches import router as matches_router
 from app.api.predictions import router as predictions_router
+from app.api.summaries import router as summaries_router
 from app.api.ws import router as ws_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_ctx
@@ -133,7 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Krikbuzz Live API",
-        version="0.12.0",
+        version="0.13.0",
         lifespan=lifespan,
     )
     app.state.settings = cfg
@@ -197,6 +198,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(commentary_router)
     app.include_router(matches_router)
     app.include_router(predictions_router)
+    app.include_router(summaries_router)
     app.include_router(ws_router)
     return app
 

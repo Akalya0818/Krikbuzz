@@ -2,6 +2,14 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.13.0] — 2026-12-24 (Module 13)
+### Added
+- Grounded AI innings summary system (`app/ai/summaries.py`, `app/schemas/summaries.py`, `app/services/summaries.py`, `app/api/summaries.py`) reusing existing M02 `innings_summaries` (`UNIQUE(innings_id)`, `CHECK` enforcing **exactly 3** highlights), M04 deterministic engine stats, and M10's `LLMProvider`.
+- Endpoints: `GET /api/matches/{match_id}/summaries`, `GET /api/matches/{match_id}/innings/{innings_no}/summary?cycle=<n>`, and idempotent `POST /api/matches/{match_id}/innings/{innings_no}/summary` (in-process per-`innings_id` lock + DB `UNIQUE(innings_id)` prevents duplicate LLM calls under concurrency).
+- Deterministic analytics & evidence: overview, top/lower-order batting, bowling with maidens & economy, partnerships, fall of wickets, scaled powerplay/middle/death phases, over-by-over progression, and data-backed turning points.
+- Strict grounding validator rejecting wrong scores, targets, overs, unsupported stats, invented players, or prompt/secret leaks — falling back cleanly to verified deterministic `source='template'` (`model=NULL`) on hallucination or provider outage.
+- Unit & live PostgreSQL 16 test suite (`tests/test_summaries.py`).
+
 ## [0.12.0] — 2026-12-24 (Module 12)
 ### Added
 - Grounded Ask the Match endpoint `POST /api/matches/{match_id}/ask` (`app/api/ask.py`, `app/schemas/ask.py`, `app/services/ask.py`, `app/ai/ask.py`), reusing M04 deterministic engine calculations (`_reconstruct_active_innings`, `format_overs`, `calculate_run_rate`) and M10's `LLMProvider`.

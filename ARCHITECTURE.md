@@ -110,6 +110,7 @@ flowchart LR
 
 ## 6. AI Subsystems & Continuous Cost Model (2.5s Cadence)
 
+- **AI Innings Summary (M13):** `POST /api/matches/{id}/innings/{innings_no}/summary` builds a read-only `REPEATABLE READ` evidence packet for a completed innings (reusing M04 scorecards + maidens, economy, partnerships, fall of wickets, scaled powerplay/middle/death phases, and turning points), guards concurrency with a per-`innings_id` in-process lock + DB `UNIQUE(innings_id)`, calls M10's `LLMProvider` outside DB locks, validates all **3** highlights + assessment deterministically, and persists to `innings_summaries` (`source='ai'` on pass, honest `source='template'` fallback on hallucination or outage).
 - **Ask the Match (M12):** Public `POST /api/matches/{id}/ask` executes a short `REPEATABLE READ READ ONLY` snapshot building a bounded `evidence` packet (reusing M04 deterministic engine stats + partnership + fall of wickets + required run rate + recent overs/deliveries + completed cycle summary), commits/closes DB **before** calling M10's `LLMProvider`, then validates every score/target/over/stat/player name/secret pattern deterministically (`verified: false` safe fallback if unverified).
 - **M10 AI Moderation Boundary (Two Short Transactions):**
   - Chat moderation uses `app/ai/provider.py` (`LLMProvider` protocol with `GroqProvider`, `GeminiProvider`, and test-only `FakeLLMProvider`, using existing `httpx`) and `app/ai/moderation.py` (`AIChatModerator` + strict Pydantic `ModerationOutput`).

@@ -12,6 +12,7 @@ from sqlalchemy.engine import Engine
 
 from app.api.auth import router as auth_router
 from app.api.matches import router as matches_router
+from app.api.predictions import router as predictions_router
 from app.api.ws import router as ws_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_ctx
@@ -80,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     hub=ws_hub,
                     poll_interval_seconds=cfg.outbox_poll_interval_seconds,
                     advisory_lock_key=cfg.outbox_advisory_lock_key,
+                    match_id_filter=cfg.outbox_match_id,
                 )
                 app.state.outbox_dispatcher = dispatcher
                 await dispatcher.start()
@@ -155,6 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(matches_router)
+    app.include_router(predictions_router)
     app.include_router(ws_router)
     return app
 

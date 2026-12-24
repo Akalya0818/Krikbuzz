@@ -58,15 +58,19 @@
 - **Observability helper:** `GET /api/health/realtime` (separate from exact `GET /api/health` → `{"status":"ok"}`) reports `activeConnections`, `slowClientCloses`, `unpublishedBallBacklog`, `poisonEvents`, `outboxIsLeader`, `simulatorIsLeader`.
 
 ## 5. Predictions & Leaderboard
-- `POST /api/matches/:id/predictions` (Auth required)
+- `POST /api/matches/:id/predictions` (Bearer auth required; `401` with `WWW-Authenticate: Bearer` if missing/invalid)
 ```json
 { "innings": 1, "over": 3, "bucket": "6-10", "cycle": 1 }
 ```
-  - Required fields: `innings` (`1` or `2`), `over` (1-indexed `>= 1`), `bucket` (`"0-5"` | `"6-10"` | `"11+"`).
-  - **Optional field:** `cycle` (integer). The first-party frontend **must always send `cycle`** to eliminate rollover ambiguity.
-  - **Legacy client ambiguity (when `cycle` is omitted):** The backend maps `{ innings, over }` to whichever `match_cycle` is active when the transaction lock is acquired. If a cycle rolls over between when the client rendered the UI and when the request commits, the prediction may bind to the new cycle unless rejected by over/innings lock rules.
-  - Responses: `201 Created` on success; `409 Conflict` for duplicate prediction, stale `cycle`, completed innings, or already-started over (including illegal first delivery); `422` for invalid bucket/input.
-- `GET /api/matches/:id/leaderboard` — Returns ranked users with cumulative points across cycles (plus optional cycle breakdown). Tie-break: `total_points DESC, exact_hits DESC, last_settled_at ASC NULLS LAST, user_id ASC`.
+  - Strict `extra="forbid"`. Required: `innings` (`1` | `2`), `over` (1-indexed `1..overs_per_innings`), `bucket` (`"0-5"` | `"6-10"` | `"11+"`).
+  - **Optional field:** `cycle` (`>= 1`). First-party frontend **must always send `cycle`**.
+  - **Legacy client ambiguity (when `cycle` is omitted):** Mapped to whichever `match_cycle` is active when the backend acquires the transaction lock. If a cycle rolls over mid-flight, a legacy request without `cycle` can bind to the new cycle unless rejected by over/innings lock rules.
+  - Status codes: **`201 Created`** on success; **`404`** unknown match; **`422`** invalid structural input/extra field/out-of-range over; **`409 Conflict`** stale/future `cycle`, inactive innings, duplicate `(user_id, innings_id, over_no)`, or already-started over (including wide or no-ball first delivery!).
+- `GET /api/matches/:id/leaderboard` (Public; `404` unknown match)
+  - Returns `{"matchId", "rankingMode": "sequential_tiebreak", "entries": [...]}` with `rank`, `userId`, `name`, `totalPoints`, `exactHits`, `adjacentHits`, `settledCount`, `cyclePoints`, `lastSettledAt`.
+  - Settled predictions only; sequential deterministic tie-break: `total_points DESC, exact_hits DESC, last_settled_at ASC, user_id ASC`. Zero private fields (no email/password_hash).
+- `GET /api/matches/:id/predictions/me` (Bearer auth required; `401` if unauth, `404` unknown match)
+  - Returns ONLY the authenticated user's predictions (`cycle`, `innings`, `over`, `bucket`, `status`, `actualRuns`, `actualBucket`, `points`, `createdAt`, `settledAt`).
 
 ## 6. Fan Chat
 - `POST /api/matches/:id/chat` (Auth required)

@@ -2,6 +2,14 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.8.0] — 2026-12-21 (Module 08)
+### Added
+- `POST /api/matches/{match_id}/predictions` (strict `extra="forbid"`, optional `cycle` stale guard, global `match → cycle → innings` lock order, locks on illegal first deliveries), public `GET /api/matches/{match_id}/leaderboard` (sequential deterministic 4-level tie-break), and `GET /api/matches/{match_id}/predictions/me`.
+- Transactional idempotent settlement (`10`/`3`/`0` points via `ON CONFLICT DO NOTHING`) and voiding of partial/future overs on innings completion inside `advance_match_delivery`.
+- Two-phase causal outbox dispatcher lane publishing `prediction_settled` and `leaderboard` snapshots strictly after their causing `ball` event (`seq <= row.seq`).
+- `DEPLOYMENT.md` documenting Fly.io Managed Postgres Developer 20-connection budget (no provisioning performed yet).
+- `tests/test_predictions.py` covering scoring matrix, API/auth/validation, wide/no-ball locking, voiding, rollback, concurrent races, and causal WS ordering.
+
 ## [0.7.0] — 2026-12-21 (Module 07)
 ### Added
 - Public match-scoped WebSocket `/ws?matchId=<id>&since=<seq>` (`app/api/ws.py`) with strict `matchId`/`since` validation, browser `Origin` enforcement (`1008`), non-browser client support, and clean disconnect teardown.

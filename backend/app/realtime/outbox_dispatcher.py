@@ -40,10 +40,22 @@ def count_unpublished_ball_backlog(session_factory: sessionmaker[Session]) -> in
         )
 
 
-class BallOutboxDispatcher:
-    """Single-leader dispatcher publishing ONLY event_type='ball' in strict ascending seq.
+def _validate_non_ball_outbox_row(row: WSOutbox) -> bool:
+    payload = row.payload
+    if not isinstance(payload, dict):
+        return False
+    return payload.get("type") == row.event_type
 
-    Uses head-of-line retry per match so seq N+1 never leapfrogs an earlier unpublished seq N.
+
+_PREDICTION_EVENT_TYPES = ("prediction_settled", "leaderboard")
+
+
+class BallOutboxDispatcher:
+    """Single-leader dispatcher publishing ball events head-of-line, then causal non-ball events.
+
+    - Phase 1: event_type='ball' strictly ascending seq per match (no leapfrogging).
+    - Phase 2: event_type IN ('prediction_settled', 'leaderboard') only after any causing ball
+      (ball.seq <= row.seq) for that match has already been published.
     """
 
     def __init__(
@@ -55,6 +67,7 @@ class BallOutboxDispatcher:
         poll_interval_seconds: float = 0.25,
         leader_retry_seconds: float = 2.0,
         advisory_lock_key: int = 202612210007,
+        match_id_filter: str | None = None,
     ) -> None:
         self._engine = engine
         self._session_factory = session_factory
@@ -62,6 +75,7 @@ class BallOutboxDispatcher:
         self._poll_interval = min(poll_interval_seconds, 0.5)
         self._leader_retry = leader_retry_seconds
         self._lock_key = advisory_lock_key
+        self._match_id_filter = match_id_filter
         self._wake_event = asyncio.Event()
         self._stop_event = asyncio.Event()
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -114,12 +128,65 @@ class BallOutboxDispatcher:
         finally:
             conn.close()
 
+    def _fetch_pending_non_ball_rows_sync(
+        self, match_id: str, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        """Fetch unpublished prediction/leaderboard rows whose causing ball is already published."""
+        with self._session_factory() as db:
+            db_now = db.execute(select(func.now())).scalar_one()
+            rows = (
+                db.execute(
+                    select(WSOutbox)
+                    .where(
+                        WSOutbox.match_id == match_id,
+                        WSOutbox.event_type.in_(_PREDICTION_EVENT_TYPES),
+                        WSOutbox.published_at.is_(None),
+                    )
+                    .order_by(WSOutbox.id.asc())
+                    .limit(limit)
+                )
+                .scalars()
+                .all()
+            )
+            if not rows:
+                return []
+            min_unpub_ball_seq = db.execute(
+                select(func.min(WSOutbox.seq)).where(
+                    WSOutbox.match_id == match_id,
+                    WSOutbox.event_type == "ball",
+                    WSOutbox.published_at.is_(None),
+                )
+            ).scalar_one()
+            return [
+                {
+                    "id": r.id,
+                    "match_id": r.match_id,
+                    "seq": r.seq,
+                    "event_type": r.event_type,
+                    "payload": r.payload,
+                    "attempts": r.attempts,
+                    "ready": (r.next_retry_at is None or r.next_retry_at <= db_now),
+                    "valid": _validate_non_ball_outbox_row(r),
+                    "blocked_by_ball": (
+                        min_unpub_ball_seq is not None
+                        and r.seq is not None
+                        and min_unpub_ball_seq <= r.seq
+                    ),
+                }
+                for r in rows
+            ]
+
     def _fetch_pending_match_ids_sync(self) -> list[str]:
+        if self._match_id_filter is not None:
+            return [self._match_id_filter]
         with self._session_factory() as db:
             rows = (
                 db.execute(
                     select(WSOutbox.match_id)
-                    .where(WSOutbox.event_type == "ball", WSOutbox.published_at.is_(None))
+                    .where(
+                        WSOutbox.event_type.in_(("ball", *_PREDICTION_EVENT_TYPES)),
+                        WSOutbox.published_at.is_(None),
+                    )
                     .distinct()
                 )
                 .scalars()
@@ -129,6 +196,7 @@ class BallOutboxDispatcher:
 
     def _fetch_match_head_rows_sync(self, match_id: str, limit: int = 100) -> list[dict[str, Any]]:
         with self._session_factory() as db:
+            db_now = db.execute(select(func.now())).scalar_one()
             rows = (
                 db.execute(
                     select(WSOutbox)
@@ -151,7 +219,7 @@ class BallOutboxDispatcher:
                     "event_type": r.event_type,
                     "payload": r.payload,
                     "attempts": r.attempts,
-                    "next_retry_at": r.next_retry_at,
+                    "ready": (r.next_retry_at is None or r.next_retry_at <= db_now),
                     "valid": _validate_ball_outbox_row(r),
                 }
                 for r in rows
@@ -187,7 +255,6 @@ class BallOutboxDispatcher:
                     break
 
                 progressed = False
-                now = datetime.now(UTC)
                 for row in rows:
                     if not row["valid"]:
                         self.poison_events += 1
@@ -202,7 +269,7 @@ class BallOutboxDispatcher:
                         progressed = False
                         break
 
-                    if row["next_retry_at"] is not None and row["next_retry_at"] > now:
+                    if not row["ready"]:
                         # Head row waiting for backoff; do NOT leapfrog later seqs.
                         progressed = False
                         break
@@ -243,6 +310,40 @@ class BallOutboxDispatcher:
 
                 if not progressed or len(rows) < 100:
                     break
+
+            # Phase 2: Causal non-ball lane (prediction_settled, leaderboard).
+            non_ball_rows = await asyncio.to_thread(
+                self._fetch_pending_non_ball_rows_sync, match_id, 50
+            )
+            for row in non_ball_rows:
+                if row["blocked_by_ball"]:
+                    # Hold until causing ball (seq <= row.seq) is published.
+                    continue
+                if not row["valid"]:
+                    self.poison_events += 1
+                    logger.critical(
+                        "POISON outbox %s row (match_id=%s, outbox_id=%s)",
+                        row["event_type"],
+                        match_id,
+                        row["id"],
+                    )
+                    break
+                if not row["ready"]:
+                    continue
+                try:
+                    await self._hub.broadcast(match_id, row["payload"])
+                    await asyncio.to_thread(self._mark_published_sync, row["id"])
+                    sent += 1
+                    self.dispatched_count += 1
+                except Exception as exc:
+                    await asyncio.to_thread(self._mark_retry_sync, row["id"], row["attempts"])
+                    logger.warning(
+                        "Outbox non-ball dispatch failed (match_id=%s, type=%s, id=%s): %s",
+                        match_id,
+                        row["event_type"],
+                        row["id"],
+                        exc,
+                    )
         return sent
 
     async def start(self) -> None:

@@ -176,8 +176,8 @@ def test_prolonged_replay_over_256_and_live_race_handoff(ws_match) -> None:
             await hub.broadcast(match_id, ev)
             await asyncio.sleep(0.01)
 
-        # Wait until client transitions LIVE and sends all 275 balls
-        for _ in range(100):
+        # Wait until client transitions LIVE and sends all 275 balls (Windows ~15ms timer)
+        for _ in range(400):
             if session.last_sent_seq >= 275 and session.state == SessionState.LIVE:
                 break
             await asyncio.sleep(0.02)

@@ -32,6 +32,10 @@ from app.db.models import (
 )
 from app.services.events import build_canonical_ball_event
 from app.services.match_seed import derive_cycle_seed, derive_innings_seed
+from app.services.predictions import (
+    settle_completed_over_in_tx,
+    void_remaining_predictions_in_tx,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -396,12 +400,28 @@ def advance_match_delivery(
             )
         )
 
-        # 13. Handle innings / cycle transition cleanly inside the SAME transaction.
+        # 13. Settle completed over FIRST, then handle innings/cycle transition + voiding.
         now_utc = datetime.now(UTC)
         transition: str | None = None
         cycle_result: str | None = None
+        settled_predictions = 0
+        voided_predictions = 0
+
+        if outcome.over_completed:
+            db.flush()
+            settled_predictions = settle_completed_over_in_tx(
+                db,
+                match_id=match.id,
+                cycle_number=cycle.cycle_number,
+                innings=innings,
+                over_summary=over_summary,
+                triggering_seq=seq,
+                now_utc=now_utc,
+            )
 
         if outcome.innings_completed:
+            # Any predictions left pending are partial-over or future undelivered overs -> void.
+            voided_predictions = void_remaining_predictions_in_tx(db, innings_id=innings.id)
             innings.status = "completed"
             innings.completed_at = now_utc
 
@@ -514,6 +534,14 @@ def advance_match_delivery(
         )
 
         db.commit()
+        if settled_predictions or voided_predictions:
+            logger.info(
+                "Prediction lifecycle updated (match_id=%s, seq=%d, settled=%d, voided=%d)",
+                match.id,
+                seq,
+                settled_predictions,
+                voided_predictions,
+            )
         return payload
     except Exception:
         db.rollback()

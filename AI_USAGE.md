@@ -78,3 +78,16 @@ Honest log of where AI assistance is used during development, how outputs are ve
 - **Verification Performed:**
   - Fixed two test-side issues: (1) wrapped `TestClient(app)` in a `with` context manager so lifespan initializes `app.state.ws_hub`; (2) added `await asyncio.sleep(0.01)` between broadcasts in the slow-client test so the healthy client's 4-slot queue isn't synchronously flooded in 0.01ms.
   - Verified 44/44 live PostgreSQL 16 pytest tests, rebuilt Docker with `OUTBOX_ENABLED=true`, confirmed backlog drained cleanly (`0` unpublished), ran real 50-client live TCP WS load test (`200/200`, max `97.9 ms`, 0 missing/dupes/out-of-order), and ran real Docker restart/reconnect test (`[533, 534, 535]`).
+
+## Module 08 — Predictions & Live Leaderboard (2026-12-24)
+
+- **AI Assistance Used:**
+  - Authored `schemas/predictions.py`, `services/predictions.py`, `api/predictions.py`, `tests/test_predictions.py`, `DEPLOYMENT.md`, and updated `match_service.py`, `outbox_dispatcher.py`, `config.py`, `main.py`, and `docker-compose.yml`.
+- **Real Bugs Caught & Fixed During Verification:**
+  - Live Docker outbox dispatcher stole isolated pytest rows (`ws-test-*`/`pred-test-*`) → added `OUTBOX_MATCH_ID=demo` scoping in `docker-compose.yml`.
+  - Host vs Docker container clock skew caused `next_retry_at` checks to skip ready rows → switched `outbox_dispatcher.py` to compare against PostgreSQL `func.now()`.
+  - **Critical bug:** SQLAlchemy 2.0 + `psycopg` returns `result.rowcount == -1` for `pg_insert(...).on_conflict_do_nothing(...)` without `.returning(...)`, so `newly_settled` stayed `0` and `prediction_settled`/`leaderboard` outbox events were never inserted → switched `settle_completed_over_in_tx` to `.returning(PredictionSettlement.id)` with `scalar_one_or_none() is not None`.
+  - Updated `HTTP_422_UNPROCESSABLE_ENTITY` to `HTTP_422_UNPROCESSABLE_CONTENT` and bumped `test_prolonged_replay_over_256` wait loop for Windows ~15ms timer granularity.
+  - Fixed test expectation in `test_no_ball_lock_settlement_idempotency_tiebreak_and_ws_order` (`8` runs is bucket `"6-10"`, so adjusted over 1 to `5` runs `"0-5"` to test exact `10` / adjacent `3` / non-adjacent `0`).
+- **Verification Performed:**
+  - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`50 passed, 1 warning`**; rebuilt `krikbuzz-backend` cleanly; measured Docker container memory (`69.67 MiB` backend, `60.56 MiB` Postgres); live causal WebSocket smoke test executed against `demo` with temp user cleanup.

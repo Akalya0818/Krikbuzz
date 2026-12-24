@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     ws_heartbeat_seconds: float = Field(default=15.0, ge=1.0, le=120.0)
     ws_send_timeout_seconds: float = Field(default=5.0, ge=0.2, le=30.0)
     outbox_enabled: bool = False
+    outbox_match_id: str | None = None
     outbox_poll_interval_seconds: float = Field(default=0.25, ge=0.05, le=0.5)
     outbox_advisory_lock_key: int = 202612210007
 
@@ -73,7 +74,7 @@ class Settings(BaseSettings):
             raise ValueError("At least one explicit origin must be configured.")
         return ",".join(origins)
 
-    @field_validator("admin_email", "admin_password", mode="before")
+    @field_validator("admin_email", "admin_password", "outbox_match_id", mode="before")
     @classmethod
     def blank_str_to_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():

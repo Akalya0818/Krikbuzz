@@ -28,6 +28,6 @@
 ## 5. Planned Controls (Upcoming Modules)
 - **M05:** `POST /api/matches/{id}/simulate` requires DB-backed `admin` role (`401`/`403`/`404`/`200`), rejects arbitrary public ball outcomes, serializes via `SELECT ... FOR UPDATE`, and returns generic `500` on unexpected DB errors without leaking internals.
 - **M07 (CORS vs WebSocket Origin Validation):** Browsers do **not** apply CORS preflight checks to WebSocket upgrades; instead they send an `Origin` header. `/ws` explicitly checks any supplied `Origin` against `WS_ALLOWED_ORIGINS` (closing unauthorized browsers with policy code **`1008`**) and forbids wildcard `*` in `production`, while permitting non-browser automated evaluation clients that omit `Origin`. Bounded live queues (`maxsize=256`) and send timeouts (`5s`) isolate slow consumers (`1013`).
-- **M08:** Transactional row-level locks preventing prediction race conditions and double settlement.
+- **M08:** Predictions require Bearer auth (`401`), reject extra/spoofed fields (`userId`/`role`/`points` → `422`), never leak other users' predictions via `predictions/me`, omit private emails from public leaderboard & WS events, and enforce global lock order (`match → cycle → innings`).
 - **M09–M10:** Chat rate limiting (5/10s HTTP `429`), fail-closed AI moderation (HTTP `422`/`503`), XSS-safe rendering.
 - **M12:** Typed read-only evidence tools, prompt-injection defense, numeric grounding validator.

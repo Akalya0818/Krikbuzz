@@ -87,7 +87,7 @@ flowchart LR
 - **Transition guarantee:** Innings transitions (`target = inn1 + 1`) and match-cycle rollovers (win/loss/tie result + distinct derived cycle seed) commit atomically inside the completing delivery's transaction; next ball fires on the next normal 2.5s tick (`<= 3s` gap).
 - **Single authoritative simulator:** Fixed 64-bit PostgreSQL session advisory lock (**`202612210005`**) held on a **dedicated physical connection** for the entire leadership lifetime. Non-leaders stay healthy and retry periodically without generating deliveries.
 - **Bounded restart recovery:** `O(balls in active innings)` — loads ONLY the active innings's deliveries (`WHERE innings_id = :id ORDER BY delivery_index ASC`), never scans historical cycles. RNG state is reconstructed inside each transaction from the last committed delivery's JSONB `rng_state` (or `derive_innings_seed(cycle.seed, innings_no)` for ball 1); rolled-back transactions never leak advanced RNG state.
-- **Simulator vs Admin `/simulate`:** Both invoke the exact same `advance_match_delivery(match_id)` transactional service holding `SELECT ... FOR UPDATE` on `matches`, active `match_cycles`, and active `innings` rows. Zero outbox publishing happens inside the DB transaction.
+- **Simulator vs Admin `/simulate` vs Prediction Submit (Global Lock Order):** All three acquire row locks strictly in order: **`matches` → active `match_cycles` → active `innings`** (`SELECT ... FOR UPDATE`), preventing circular-wait deadlocks and racing cleanly. Zero outbox publishing happens inside DB transactions.
 - **Maintenance safety:** Set `SIMULATOR_ENABLED=false` during migrations/maintenance. Never run `alembic downgrade` against live demo history.
 
 ## 5. WebSocket Delivery & Race-Free Reconnection

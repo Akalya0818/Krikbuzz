@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
@@ -43,6 +45,12 @@ def check_database_connection(database_url: str) -> str:
             return version
     finally:
         engine.dispose()
+
+
+def _ping_database() -> None:
+    """Lightweight readiness probe reusing the application SQLAlchemy engine."""
+    with get_engine().connect() as conn:
+        conn.execute(text("SELECT 1"))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -132,12 +140,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await ws_hub.shutdown()
         logger.info("Shutting down Krikbuzz Live backend")
 
+    is_prod = cfg.app_env == "production"
     app = FastAPI(
         title="Krikbuzz Live API",
-        version="0.13.0",
+        version="0.20.0",
         lifespan=lifespan,
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
+        openapi_url=None if is_prod else "/openapi.json",
     )
     app.state.settings = cfg
+    app.state.started_at = time.monotonic()
+    app.state.http_metrics = {
+        "requestsTotal": 0,
+        "errors4xx": 0,
+        "errors5xx": 0,
+        "latencyMsSum": 0.0,
+    }
     llm_provider = build_llm_provider(cfg)
     app.state.llm_provider = llm_provider
     app.state.chat_moderator = AIChatModerator(
@@ -159,9 +178,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def request_id_middleware(request: Request, call_next) -> Response:
         req_id = request.headers.get("X-Request-ID") or str(uuid4())
         token = request_id_ctx.set(req_id)
+        t0 = time.perf_counter()
         try:
             response = await call_next(request)
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
             response.headers["X-Request-ID"] = req_id
+            if cfg.security_headers_enabled:
+                response.headers.setdefault("X-Content-Type-Options", "nosniff")
+                response.headers.setdefault("X-Frame-Options", "DENY")
+                response.headers.setdefault(
+                    "Referrer-Policy", "strict-origin-when-cross-origin"
+                )
+                response.headers.setdefault(
+                    "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+                )
+            metrics = app.state.http_metrics
+            metrics["requestsTotal"] += 1
+            metrics["latencyMsSum"] += elapsed_ms
+            if 400 <= response.status_code < 500:
+                metrics["errors4xx"] += 1
+            elif response.status_code >= 500:
+                metrics["errors5xx"] += 1
+            logger.info(
+                "http_request method=%s path=%s status=%d latency_ms=%.2f",
+                request.method,
+                request.url.path,
+                response.status_code,
+                elapsed_ms,
+            )
             return response
         finally:
             request_id_ctx.reset(token)
@@ -169,6 +213,54 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/health/ready")
+    async def readiness() -> Response:
+        """Readiness probe: checks PostgreSQL only (LLM outage never fails core readiness)."""
+        try:
+            await asyncio.to_thread(_ping_database)
+            return JSONResponse(status_code=200, content={"status": "ready", "database": "ok"})
+        except Exception as exc:
+            logger.warning("Readiness check failed: %s", type(exc).__name__)
+            return JSONResponse(
+                status_code=503,
+                content={"status": "not_ready", "database": "unavailable"},
+            )
+
+    @app.get("/api/metrics")
+    async def metrics(request: Request) -> Response:
+        if not cfg.metrics_enabled:
+            return JSONResponse(status_code=404, content={"detail": "Metrics disabled."})
+        m = request.app.state.http_metrics
+        total = int(m["requestsTotal"])
+        avg_ms = round(float(m["latencyMsSum"]) / total, 2) if total > 0 else 0.0
+        hub: MatchWebSocketHub = request.app.state.ws_hub
+        dispatcher: BallOutboxDispatcher | None = request.app.state.outbox_dispatcher
+        simulator: DemoMatchSimulator | None = request.app.state.simulator
+        commentary_worker: CommentaryWorker | None = request.app.state.commentary_worker
+        return JSONResponse(
+            status_code=200,
+            headers={"Cache-Control": "no-store"},
+            content={
+                "uptimeSeconds": round(time.monotonic() - float(request.app.state.started_at), 1),
+                "http": {
+                    "requestsTotal": total,
+                    "errors4xx": int(m["errors4xx"]),
+                    "errors5xx": int(m["errors5xx"]),
+                    "avgLatencyMs": avg_ms,
+                },
+                "realtime": {
+                    "activeConnections": hub.active_connections,
+                    "slowClientCloses": hub.slow_client_closes,
+                    "poisonEvents": dispatcher.poison_events if dispatcher is not None else 0,
+                    "outboxIsLeader": dispatcher.is_leader if dispatcher is not None else False,
+                    "simulatorIsLeader": simulator.is_leader if simulator is not None else False,
+                    "commentaryIsLeader": (
+                        commentary_worker.is_leader if commentary_worker is not None else False
+                    ),
+                },
+            },
+        )
 
     @app.get("/api/health/realtime")
     async def realtime_health(request: Request) -> dict[str, object]:

@@ -33,8 +33,8 @@
 | M16 | Prediction, leaderboard & chat interfaces | Dec 23 | `APPROVED` | `1064b4b` | Auth modal, cycle-safe predictions, backend leaderboard, moderated chat |
 | M17 | AI commentary, Q&A & summary interfaces | Dec 23 | `APPROVED` | `a0ebfb0` | Live commentary, Ask the Match, 3-highlight innings summaries |
 | M18 | Accessibility, loading, error & connection states | Dec 23 | `APPROVED` | `0aeef79` | Focus trap/restore, Arrow tabs, skeletons, offline banner, 42/42 Vitest |
-| M19 | Contract tests, integration & Playwright E2E | Dec 24 | `AWAITING_REVIEW` | pending | API contract suite (43/43 non-PG), 42/42 Vitest, 7/7 Chrome E2E & 6 viewports |
-| M20 | Production deployment & observability | Dec 24 | `NOT_STARTED` | — | Always-on HTTPS/WSS + persistent PG 16 |
+| M19 | Contract tests, integration & Playwright E2E | Dec 24 | `APPROVED` | `3e0498a` | API contracts, 42/42 Vitest, 7/7 Chrome E2E & 6 viewports (PG16/live E2E blocked while Docker stopped) |
+| M20 | Production deployment & observability | Dec 24 | `AWAITING_REVIEW` | pending | Multi-stage Docker/Nginx, prod Compose, `/ready`, `/metrics`, headers, log redaction, runbook |
 | M21 | 50-client load testing & reconnect validation | Dec 24 | `NOT_STARTED` | — | P50/P95/P99/max < 1s, 0 missing/dupes |
 
 ### Optional Bonus & Finalization (M22–M27)

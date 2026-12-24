@@ -2,6 +2,15 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.20.0] — 2026-12-24 (Module 20)
+### Added
+- Multi-stage non-root production `backend/Dockerfile` (`python:3.13-slim`, wheels stage, `appuser`, `HEALTHCHECK`, `--workers 1` documented, `--proxy-headers`, `--timeout-graceful-shutdown 15`) and `backend/.dockerignore`.
+- Multi-stage non-root `frontend/Dockerfile` (`node:22-alpine` → `nginxinc/nginx-unprivileged:1.27-alpine` on port `8080`), `frontend/nginx.conf` (SPA fallback, gzip, immutable `/assets/`, `no-cache` `index.html`, security headers, `/healthz`), and `frontend/.dockerignore`.
+- Separated `docker-compose.prod.yml` (internal-only Postgres network, zero hardcoded secrets, `${VAR:?...}` required vars, healthchecks, `stop_grace_period: 20s`, persistent `krikbuzz_pgdata_prod` volume); local `docker-compose.yml` untouched.
+- Backend readiness probe `GET /api/health/ready` (DB `SELECT 1` only — LLM outages never fail core readiness), lightweight `GET /api/metrics` (HTTP counts, 4xx/5xx, avg latency, uptime, WS/leader flags, toggleable via `METRICS_ENABLED`), HTTP security headers middleware (`SECURITY_HEADERS_ENABLED`), production OpenAPI docs disabled (`/docs`, `/redoc`, `/openapi.json` → `404`), structured HTTP access logs, and secret redaction in `JsonFormatter` (`Bearer`, `sk-*`, `gsk_*`, `AIza*`).
+- Full 13-section operational runbook in `DEPLOYMENT.md` and updated `.env.example`.
+- Observability & security-hardening test suite (`backend/tests/test_observability.py`).
+
 ## [0.19.0] — 2026-12-24 (Module 19)
 ### Added
 - Backend API contract test suite (`backend/tests/test_api_contracts.py`) verifying OpenAPI routes for all mandatory endpoints, `/api/health` + `X-Request-ID`, Bearer `401` + `WWW-Authenticate` enforcement, strict Pydantic `extra="forbid"` `422` validation, and query/path bounds.

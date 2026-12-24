@@ -81,6 +81,10 @@ class Settings(BaseSettings):
     commentary_poll_interval_seconds: float = Field(default=2.0, ge=0.2, le=30.0)
     commentary_advisory_lock_key: int = 202612210011
 
+    # M20 Production hardening & observability
+    metrics_enabled: bool = True
+    security_headers_enabled: bool = True
+
     @field_validator("cors_origins", "ws_allowed_origins")
     @classmethod
     def validate_origins_not_empty(cls, value: str) -> str:

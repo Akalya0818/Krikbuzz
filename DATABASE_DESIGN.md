@@ -93,6 +93,7 @@
 - **Columns:** `text` (`VARCHAR(500)`), `moderation_status`, `moderation_reason` (nullable), `created_at`
 - **Index:** `ix_chat_messages_match_created(match_id, created_at)`
 - **Checks:** `char_length(btrim(text)) BETWEEN 1 AND 500`; `moderation_status IN ('approved','rejected','pending')`
+- **M09 usage note (no schema migration):** M09 stores unmoderated plain-text messages with `moderation_status='pending'` and `moderation_reason='m09_unmoderated_deferred_to_m10'` until M10 replaces the moderation seam with fail-closed AI moderation. Rate limiting uses transaction-scoped `pg_advisory_xact_lock` keyed on BLAKE2b(`match_id:user_id`) and PostgreSQL `func.now()`.
 
 ### 12. `ai_jobs`
 - **PK:** `id` (`UUID`)

@@ -22,8 +22,8 @@
 | M06 | Match APIs & persistent sequence replay | Dec 21 | `APPROVED` | `688f4c3` | Shared projector, HWM replay, 39/39 pytest |
 | M07 | WebSocket hub, replay & race-free reconnection | Dec 22 | `APPROVED` | `4667673` | 50 clients 200/200 max 97.9 ms, 44/44 pytest |
 | *Early Deploy* | *Public HTTPS/WSS/DB/sim/reconnect feasibility check* | *Dec 22* | `PLANNED` | — | *Fly.io preferred; awaiting explicit provisioning approval* |
-| M08 | Predictions & leaderboard | Dec 22 | `AWAITING_REVIEW` | pending | Global lock order, idempotent 10/3/0, causal WS |
-| M09 | Persistent chat & rate limiting | Dec 22 | `NOT_STARTED` | — | 5 msg / 10s (HTTP 429), XSS-safe storage |
+| M08 | Predictions & leaderboard | Dec 22 | `APPROVED` | `3f9af9d` | Global lock order, idempotent 10/3/0, causal WS |
+| M09 | Persistent chat & rate limiting | Dec 22 | `AWAITING_REVIEW` | pending | 5 msg / 10s PG lock (429), plain text, chat lane |
 | M10 | LLM abstraction & AI moderation | Dec 22 | `NOT_STARTED` | — | Finalize AI provider; HTTP 422 / fail-closed |
 | M11 | Asynchronous AI commentary | Dec 22 | `NOT_STARTED` | — | 6-ball / 15s micro-batch, `template` vs `ai` |
 | M12 | Grounded Ask the Match | Dec 22 | `NOT_STARTED` | — | Typed tools, evidence packet, validator |

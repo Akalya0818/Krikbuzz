@@ -91,3 +91,17 @@ Honest log of where AI assistance is used during development, how outputs are ve
   - Fixed test expectation in `test_no_ball_lock_settlement_idempotency_tiebreak_and_ws_order` (`8` runs is bucket `"6-10"`, so adjusted over 1 to `5` runs `"0-5"` to test exact `10` / adjacent `3` / non-adjacent `0`).
 - **Verification Performed:**
   - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`50 passed, 1 warning`**; rebuilt `krikbuzz-backend` cleanly; measured Docker container memory (`69.67 MiB` backend, `60.56 MiB` Postgres); live causal WebSocket smoke test executed against `demo` with temp user cleanup.
+
+## Module 09 — Persistent Fan Chat & Rate Limiting (2026-12-24)
+
+- **AI Assistance Used:**
+  - Authored `schemas/chat.py`, `services/chat.py`, `api/chat.py`, `tests/test_chat.py`, extended `outbox_dispatcher.py` with Phase 3 dedicated chat lane, and updated `main.py` plus documentation.
+- **Issues Caught & Fixed During Verification:**
+  - Subtracting SQLAlchemy `text("make_interval(...)")` directly from Python `datetime` `db_now` raised `TypeError` → replaced with `db_now - timedelta(seconds=rate_limit_window_seconds)` (still strictly anchored to PostgreSQL `func.now()`).
+  - Test helper `_active_bowler` selected `batting_order ASC` instead of `DESC` → fixed to `DESC`.
+  - Mixed-order WS test originally connected with `since=6` after balls 1..6 committed (hub correctly deduplicated `seq <= 6`); updated test to connect at `since=0, hwm=0` and commit in 3 stages so `ball(1..5) → chat → ball(6) → prediction_settled → leaderboard` is observed live end-to-end.
+  - Wrapped `E501` lines and aligned `non_ping` index filter before assertions.
+- **Verification Performed:**
+  - Verified live `chat_messages` schema via `psql \d chat_messages` (zero migration needed).
+  - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`55 passed, 1 warning` in `34.58s`**.
+  - Rebuilt `krikbuzz-backend` cleanly (`67.71 MiB`), ran live HTTP + WS mixed-event + `429` + `EXPLAIN ANALYZE` smoke test against `demo` with full cleanup.

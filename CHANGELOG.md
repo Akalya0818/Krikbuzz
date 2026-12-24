@@ -2,6 +2,13 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.9.0] — 2026-12-24 (Module 09)
+### Added
+- `POST /api/matches/{match_id}/chat` (Bearer auth, strict `extra="forbid"`, trim `1..500`, rejects null bytes / invalid control chars, plain-text storage, `ModerationHook` deferral seam marking `moderation_status='pending'` / `moderation_reason='m09_unmoderated_deferred_to_m10'`) and public `GET /api/matches/{match_id}/chat?limit=50` (`1..200`, ascending chronological order, `Cache-Control: no-store`, zero private fields).
+- PostgreSQL-backed sliding-window rate limiter (`5` messages / `10s` per `(match_id, user_id)`) serialized via transaction-scoped `pg_advisory_xact_lock` (BLAKE2b 64-bit key) using PostgreSQL `func.now()`, returning HTTP `429` with `Retry-After`.
+- Dedicated Phase 3 `chat` lane in `BallOutboxDispatcher` (`seq=NULL`, `idempotency_key="chat:{msg_id}"`, strict insertion `id ASC` order, independent of ball head-of-line and causal settlement lanes; never mutates `ClientSession.last_sent_seq`).
+- Live PostgreSQL 16 test suite (`tests/test_chat.py`) covering validation, XSS plain text, N+1 check, 10-thread concurrency barrier (`5x201, 5x429`), restart persistence, rollback, poison-chat isolation, and mixed `ball → chat → ball → prediction_settled → leaderboard` WebSocket order.
+
 ## [0.8.0] — 2026-12-21 (Module 08)
 ### Added
 - `POST /api/matches/{match_id}/predictions` (strict `extra="forbid"`, optional `cycle` stale guard, global `match → cycle → innings` lock order, locks on illegal first deliveries), public `GET /api/matches/{match_id}/leaderboard` (sequential deterministic 4-level tie-break), and `GET /api/matches/{match_id}/predictions/me`.

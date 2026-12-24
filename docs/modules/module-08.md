@@ -1,6 +1,6 @@
 # Module 08 — Predictions and Live Leaderboard
 
-**Status:** `AWAITING_REVIEW`  
+**Status:** `APPROVED`  
 **Target Date:** Dec 22, 2026  
 
 ## 1. Objective

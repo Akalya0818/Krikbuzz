@@ -11,6 +11,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
 from app.api.auth import router as auth_router
+from app.api.chat import router as chat_router
 from app.api.matches import router as matches_router
 from app.api.predictions import router as predictions_router
 from app.api.ws import router as ws_router
@@ -109,7 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Krikbuzz Live API",
-        version="0.7.0",
+        version="0.9.0",
         lifespan=lifespan,
     )
     app.state.settings = cfg
@@ -156,6 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     app.include_router(auth_router)
+    app.include_router(chat_router)
     app.include_router(matches_router)
     app.include_router(predictions_router)
     app.include_router(ws_router)

@@ -73,13 +73,26 @@
   - Returns ONLY the authenticated user's predictions (`cycle`, `innings`, `over`, `bucket`, `status`, `actualRuns`, `actualBucket`, `points`, `createdAt`, `settledAt`).
 
 ## 6. Fan Chat
-- `POST /api/matches/:id/chat` (Auth required)
+- `POST /api/matches/:id/chat` (Bearer auth required; `401` with `WWW-Authenticate: Bearer` if missing/invalid)
 ```json
 { "text": "What a beautiful shot!" }
 ```
-  - Rate limit: **5 messages / 10 seconds** per fan per match → **HTTP `429`**.
-  - Abusive content (AI moderation) → **HTTP `422`**.
-  - Moderation unavailable → fail closed (**HTTP `503`**); never broadcast unmoderated text.
+  - Strict `extra="forbid"`. Trims leading/trailing whitespace, `1..500` chars, rejects null bytes and invalid C0/C1/DEL control characters (allows normal Unicode/emoji/`\n`/`\t`).
+  - Returns **`201 Created`** with `{ "id", "matchId", "userId", "name", "text", "createdAt" }` (no email/password/token).
+  - Rate limit: **5 messages / 10 seconds** rolling window per authenticated user per match → **HTTP `429`** with `Retry-After` header (PostgreSQL advisory-lock + `func.now()` backed).
+  - Unknown match → **`404`**. Invalid/empty/oversized/control-char/extra-field payload → **`422`**.
+  - **Module 09 vs 10 moderation note:** AI abuse moderation is **NOT** implemented in M09 (messages are stored honestly as `moderation_status='pending'`, `moderation_reason='m09_unmoderated_deferred_to_m10'`). M10 will replace the moderation seam with fail-closed AI moderation (**HTTP `422`** abusive, **HTTP `503`** provider outage).
+- `GET /api/matches/:id/chat?limit=50` (Public; `404` unknown match; `Cache-Control: no-store`)
+  - `limit`: integer `1..200` (default `50`; out-of-range returns `422`).
+  - Returns `{"matchId": "...", "messages": [...]}` — latest `limit` non-rejected messages reversed into **ascending chronological order**; zero private fields.
+- **WebSocket event (`type: "chat"`):**
+```json
+{
+  "type": "chat",
+  "message": { "id": "...", "matchId": "...", "userId": "...", "name": "...", "text": "...", "createdAt": "..." }
+}
+```
+  - Published via dedicated outbox lane (`seq=NULL`, `idempotency_key="chat:{msg_id}"`); never mutates `ClientSession.last_sent_seq` and never delays ball head-of-line delivery.
 
 ## 7. Ask the Match
 - `POST /api/matches/:id/ask`

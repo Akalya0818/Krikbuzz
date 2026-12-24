@@ -48,6 +48,20 @@ def _validate_non_ball_outbox_row(row: WSOutbox) -> bool:
 
 
 _PREDICTION_EVENT_TYPES = ("prediction_settled", "leaderboard")
+_CHAT_EVENT_TYPE = "chat"
+_REQUIRED_CHAT_FIELDS = ("id", "matchId", "userId", "name", "text", "createdAt")
+
+
+def _validate_chat_outbox_row(row: WSOutbox) -> bool:
+    payload = row.payload
+    if not isinstance(payload, dict):
+        return False
+    if payload.get("type") != "chat":
+        return False
+    msg = payload.get("message")
+    if not isinstance(msg, dict):
+        return False
+    return all(isinstance(msg.get(k), str) and msg.get(k) for k in _REQUIRED_CHAT_FIELDS)
 
 
 class BallOutboxDispatcher:
@@ -176,6 +190,38 @@ class BallOutboxDispatcher:
                 for r in rows
             ]
 
+    def _fetch_pending_chat_rows_sync(self, match_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        """Fetch unpublished chat rows in strict insertion order (never uses seq NULLS LAST)."""
+        with self._session_factory() as db:
+            db_now = db.execute(select(func.now())).scalar_one()
+            rows = (
+                db.execute(
+                    select(WSOutbox)
+                    .where(
+                        WSOutbox.match_id == match_id,
+                        WSOutbox.event_type == _CHAT_EVENT_TYPE,
+                        WSOutbox.published_at.is_(None),
+                    )
+                    .order_by(WSOutbox.id.asc())
+                    .limit(limit)
+                )
+                .scalars()
+                .all()
+            )
+            return [
+                {
+                    "id": r.id,
+                    "match_id": r.match_id,
+                    "seq": r.seq,
+                    "event_type": r.event_type,
+                    "payload": r.payload,
+                    "attempts": r.attempts,
+                    "ready": (r.next_retry_at is None or r.next_retry_at <= db_now),
+                    "valid": _validate_chat_outbox_row(r),
+                }
+                for r in rows
+            ]
+
     def _fetch_pending_match_ids_sync(self) -> list[str]:
         if self._match_id_filter is not None:
             return [self._match_id_filter]
@@ -184,7 +230,9 @@ class BallOutboxDispatcher:
                 db.execute(
                     select(WSOutbox.match_id)
                     .where(
-                        WSOutbox.event_type.in_(("ball", *_PREDICTION_EVENT_TYPES)),
+                        WSOutbox.event_type.in_(
+                            ("ball", *_PREDICTION_EVENT_TYPES, _CHAT_EVENT_TYPE)
+                        ),
                         WSOutbox.published_at.is_(None),
                     )
                     .distinct()
@@ -344,6 +392,35 @@ class BallOutboxDispatcher:
                         row["id"],
                         exc,
                     )
+
+            # Phase 3: Dedicated chat lane (seq=NULL; strictly independent of ball ordering).
+            chat_rows = await asyncio.to_thread(self._fetch_pending_chat_rows_sync, match_id, 50)
+            for row in chat_rows:
+                if not row["valid"]:
+                    self.poison_events += 1
+                    logger.critical(
+                        "POISON outbox chat row (match_id=%s, outbox_id=%s)",
+                        match_id,
+                        row["id"],
+                    )
+                    break
+                if not row["ready"]:
+                    # Preserve deterministic chat order while retrying the head chat row.
+                    break
+                try:
+                    await self._hub.broadcast(match_id, row["payload"])
+                    await asyncio.to_thread(self._mark_published_sync, row["id"])
+                    sent += 1
+                    self.dispatched_count += 1
+                except Exception as exc:
+                    await asyncio.to_thread(self._mark_retry_sync, row["id"], row["attempts"])
+                    logger.warning(
+                        "Outbox chat dispatch failed (match_id=%s, id=%s): %s",
+                        match_id,
+                        row["id"],
+                        exc,
+                    )
+                    break
         return sent
 
     async def start(self) -> None:

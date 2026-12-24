@@ -131,3 +131,15 @@ Honest log of where AI assistance is used during development, how outputs are ve
   - Inspected live `ai_commentary` and `ai_jobs` tables (zero Alembic migration needed).
   - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`64 passed, 1 warning` in `33.16s`**.
   - Rebuilt `krikbuzz-backend` cleanly (`71.93 MiB`), ran live `GET /api/matches/demo/commentary` (`12.6 ms`, honest `source="template"`) and WS live ball cadence check (`2.484s` inter-ball gap).
+
+## Module 12 — Grounded Ask the Match (2026-12-24)
+
+- **AI Assistance Used:**
+  - Authored `app/schemas/ask.py`, `app/ai/ask.py`, `app/services/ask.py`, `app/api/ask.py`, `tests/test_ask.py`, and mounted `ask_router` in `main.py`.
+- **Real Bugs Caught & Fixed During Verification:**
+  - Inspected `match_queries.py` and switched `services/ask.py` to reuse `state.batter_stats` / `state.bowler_stats` (`strike_rate`, `overs`) rather than recomputing them.
+  - Caught bowler-repeat violation in `test_ask.py` (selected second bowler for over 2).
+  - **Real validator bug:** `_OVER_RE` flagged `"required run rate 6.0"` as `invalid_over:6.0` → updated `validate_ask_answer` to allow verified decimal values in `valid_nums` when appearing in rate context (`rate`/`rrr`/`sr`/`rpo`/`per over`), while still strictly blocking invalid overs like `4.5 overs`.
+- **Verification Performed:**
+  - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`67 passed, 1 warning` in `35.03s`**.
+  - Rebuilt `krikbuzz-backend` cleanly (`70.41 MiB`), verified live `404`/`422`/fail-closed `503` (`14.6 ms`), and measured live `demo` evidence packet (`74.0 ms`, `10` queries, `1,084` bytes).

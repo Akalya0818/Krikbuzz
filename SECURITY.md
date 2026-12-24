@@ -42,4 +42,5 @@
 - **M11 (AI Live Commentary Grounding):**
   - Commentary is generated asynchronously from bounded verified `BallContextPacket` data with zero DB locks held during LLM HTTP calls.
   - Strict grounding validator rejects hallucinated boundaries/sixes, wickets/wrong dismissal types, extras, scores, overs, run counts, uninvolved squad players, and unknown proper nouns; rejected lines stay honestly labeled `source='template'` (`model=NULL`), never `'ai'`.
-- **M12:** Typed read-only evidence tools, prompt-injection defense, numeric grounding validator.
+- **M12 (Grounded Ask the Match):**
+  - `POST /api/matches/{id}/ask` remains public to satisfy the non-negotiable automated evaluation contract (`{"question"}` → `{"answer"}`), protected by strict Pydantic validation (`extra="forbid"`, max `300` chars, control-char rejection), zero SQL generation (typed SQLAlchemy `REPEATABLE READ READ ONLY` snapshot only), zero DB locks during LLM HTTP calls, untrusted JSON-delimited prompts ignoring embedded instructions, deterministic numeric/name/secret-leak validation (`verified: false` fallback), and fail-closed HTTP `503` without raw provider errors or keys.

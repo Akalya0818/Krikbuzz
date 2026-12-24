@@ -105,15 +105,31 @@
   - Published via dedicated outbox lane (`seq=NULL`, `idempotency_key="chat:{msg_id}"`); never mutates `ClientSession.last_sent_seq` and never delays ball head-of-line delivery.
 
 ## 7. Ask the Match
-- `POST /api/matches/:id/ask`
+- `POST /api/matches/:id/ask` (Public to preserve mandatory automated evaluation contract; `404` unknown match, `422` empty/whitespace/`>300`/control-char/extra field, `503` provider timeout/outage/missing key/malformed JSON)
 ```json
 { "question": "Who is the top scorer?" }
 ```
-- Response:
+- Response (`200 OK`):
 ```json
-{ "answer": "..." }
+{
+  "answer": "...",
+  "verified": true,
+  "supported": true,
+  "evidence": {
+    "matchId": "demo",
+    "cycle": 1,
+    "currentScore": { "...": "..." },
+    "partnership": { "batters": ["..."], "runs": 4, "balls": 2 },
+    "topBatter": { "...": "..." },
+    "topBowler": { "...": "..." },
+    "innings": [ "..." ],
+    "recentDeliveries": [ "..." ],
+    "latestCompletedCycle": { "...": "..." }
+  }
+}
 ```
-  - Grounded strictly in typed read-only retrieval tools + evidence packet + output validation. Refuses unsupported/unrelated/injected queries safely.
+  - Read-only `REPEATABLE READ` snapshot closed **before** invoking M10's `LLMProvider`.
+  - Deterministic validator rejects wrong scores, targets, overs, unsupported stats, invented players, or prompt/secret leaks (`verified: false`, safe fallback `answer`). Unavailable facts return `supported: false`.
 
 ## 8. Administrator
 - `POST /api/matches/:id/simulate` (Admin JWT required)

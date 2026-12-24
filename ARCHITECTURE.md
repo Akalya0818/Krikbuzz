@@ -110,6 +110,7 @@ flowchart LR
 
 ## 6. AI Subsystems & Continuous Cost Model (2.5s Cadence)
 
+- **Ask the Match (M12):** Public `POST /api/matches/{id}/ask` executes a short `REPEATABLE READ READ ONLY` snapshot building a bounded `evidence` packet (reusing M04 deterministic engine stats + partnership + fall of wickets + required run rate + recent overs/deliveries + completed cycle summary), commits/closes DB **before** calling M10's `LLMProvider`, then validates every score/target/over/stat/player name/secret pattern deterministically (`verified: false` safe fallback if unverified).
 - **M10 AI Moderation Boundary (Two Short Transactions):**
   - Chat moderation uses `app/ai/provider.py` (`LLMProvider` protocol with `GroqProvider`, `GeminiProvider`, and test-only `FakeLLMProvider`, using existing `httpx`) and `app/ai/moderation.py` (`AIChatModerator` + strict Pydantic `ModerationOutput`).
   - `POST /api/matches/{id}/chat` runs **Tx 1** (match + `pg_advisory_xact_lock` rate limit, releasing lock before HTTP) → **external LLM moderation** (fail closed `503` on missing key/timeout/outage/malformed JSON/invalid schema, zero DB rows) → **Tx 2** (re-check rate limit, persist `rejected` without outbox `422`, or persist `approved` + `ws_outbox` atomically `201` with post-commit wake).

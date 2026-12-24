@@ -2,6 +2,13 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.12.0] — 2026-12-24 (Module 12)
+### Added
+- Grounded Ask the Match endpoint `POST /api/matches/{match_id}/ask` (`app/api/ask.py`, `app/schemas/ask.py`, `app/services/ask.py`, `app/ai/ask.py`), reusing M04 deterministic engine calculations (`_reconstruct_active_innings`, `format_overs`, `calculate_run_rate`) and M10's `LLMProvider`.
+- Read-only `REPEATABLE READ` snapshot builder constructing a compact, verified `evidence` packet (current score, target, runs/balls remaining, required run rate, active partnership, fall of wickets, batting/bowling scorecards, top batter/bowler, recent overs/deliveries, latest completed cycle result) committed **before** invoking the LLM.
+- Deterministic post-generation validator rejecting invalid scores, targets, overs (with rate-context allowance for verified decimal run rates), unsupported statistics, invented player names, and prompt/secret leaks (`verified: false` safe fallback; unavailable facts return `supported: false`).
+- Full unit & live PostgreSQL 16 test suite (`tests/test_ask.py`).
+
 ## [0.11.0] — 2026-12-24 (Module 11)
 ### Added
 - Grounded AI commentary generator & validator (`app/ai/commentary.py`) with bounded `BallContextPacket`, strict Pydantic `CommentaryBatchOutput`, factual deterministic fallback for every delivery type, and validator rejecting hallucinated sixes, boundaries, wickets, wrong dismissal types, extras, scores, overs, run counts, uninvolved squad players, and invented proper nouns.

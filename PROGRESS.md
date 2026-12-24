@@ -27,8 +27,8 @@
 | M10 | LLM abstraction & AI moderation | Dec 22 | `APPROVED` | `0ab5007` | Groq/Gemini/Fake adapters, fail-closed 503/422; live key bench pending |
 | M11 | Asynchronous AI commentary | Dec 22 | `APPROVED` | `d853933` | 6-ball/15s worker, grounding validator, `ai` vs `template` |
 | M12 | Grounded Ask the Match | Dec 22 | `APPROVED` | `085a528` | RO snapshot evidence, grounding validator, 503/422/404 |
-| M13 | AI innings summary | Dec 23 | `AWAITING_REVIEW` | pending | Exactly 3 highlights, idempotent, concurrent-safe, template fallback |
-| M14 | Original design system & responsive app shell | Dec 23 | `NOT_STARTED` | — | Navy/charcoal + emerald, mobile-first |
+| M13 | AI innings summary | Dec 23 | `APPROVED` | `17ac110` | Exactly 3 highlights, idempotent, concurrent-safe, template fallback |
+| M14 | Original design system & responsive app shell | Dec 23 | `AWAITING_REVIEW` | pending | Dark-first tokens, UI/cricket primitives, AppShell, SPA router; live browser 6-width check pending |
 | M15 | Live scoreboard, scorecard & ball timeline | Dec 23 | `NOT_STARTED` | — | Real backend data only |
 | M16 | Prediction, leaderboard & chat interfaces | Dec 23 | `NOT_STARTED` | — | Always sends `cycle` on predictions |
 | M17 | AI commentary, Q&A & summary interfaces | Dec 23 | `NOT_STARTED` | — | Distinct AI vs template badges |

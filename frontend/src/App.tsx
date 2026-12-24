@@ -1,13 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Badge } from "./components/ui/Badge";
+import { CheckCircleIcon, ClockIcon } from "./components/ui/Icons";
+import { AppShell } from "./layouts/AppShell";
 import { clientEnv } from "./lib/env";
-
-type HealthState =
-  | { status: "checking" }
-  | { status: "ok" }
-  | { status: "error"; message: string };
+import { useAppRoute } from "./lib/router";
+import { HomePage, type HealthState } from "./pages/HomePage";
+import { LeaderboardPage } from "./pages/LeaderboardPage";
+import { MatchesPage } from "./pages/MatchesPage";
 
 export function App() {
+  const { route, navigate } = useAppRoute();
   const [health, setHealth] = useState<HealthState>({ status: "checking" });
+  const [attempt, setAttempt] = useState(0);
+
+  const retryHealth = useCallback(() => {
+    setHealth({ status: "checking" });
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,38 +52,29 @@ export function App() {
 
     void checkHealth();
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
+
+  const statusChip =
+    health.status === "ok" ? (
+      <Badge variant="success" icon={<CheckCircleIcon className="h-3.5 w-3.5" />}>
+        API Online
+      </Badge>
+    ) : health.status === "checking" ? (
+      <Badge variant="warning" icon={<ClockIcon className="h-3.5 w-3.5" />}>
+        Connecting
+      </Badge>
+    ) : (
+      <Badge variant="error">API Offline</Badge>
+    );
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-6">
-      <section className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-lg">
-        <h1 className="text-2xl font-semibold tracking-tight text-emerald-400">
-          Krikbuzz Live
-        </h1>
-        <p className="mt-2 text-sm text-slate-400">
-          Foundation scaffold (Module 01). Full match centre interface begins in Module 14.
-        </p>
-
-        <div className="mt-5 rounded-lg border border-slate-800 bg-slate-950 p-4 text-sm">
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-slate-400">Backend API</span>
-            <span className="font-mono text-xs text-slate-300 truncate">{clientEnv.apiUrl}</span>
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-4">
-            <span className="text-slate-400">Health Check</span>
-            {health.status === "checking" && (
-              <span className="text-amber-300">Checking...</span>
-            )}
-            {health.status === "ok" && (
-              <span className="font-medium text-emerald-400">ok</span>
-            )}
-            {health.status === "error" && (
-              <span className="text-rose-400">Unavailable ({health.message})</span>
-            )}
-          </div>
-        </div>
-      </section>
-    </main>
+    <AppShell route={route} onNavigate={navigate} statusSlot={statusChip}>
+      {route === "/" && (
+        <HomePage health={health} onRetryHealth={retryHealth} onNavigate={navigate} />
+      )}
+      {route === "/matches" && <MatchesPage onNavigate={navigate} />}
+      {route === "/leaderboard" && <LeaderboardPage onNavigate={navigate} />}
+    </AppShell>
   );
 }
 

@@ -1,1 +1,25 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
+
+@theme inline {
+  --color-bg-primary: var(--kb-bg-primary);
+  --color-bg-secondary: var(--kb-bg-secondary);
+  --color-surface: var(--kb-surface);
+  --color-surface-elevated: var(--kb-surface-elevated);
+  --color-accent: var(--kb-accent-primary);
+  --color-accent-secondary: var(--kb-accent-secondary);
+  --color-text-primary: var(--kb-text-primary);
+  --color-text-secondary: var(--kb-text-secondary);
+  --color-text-muted: var(--kb-text-muted);
+  --color-border-subtle: var(--kb-border);
+  --color-border-strong: var(--kb-border-strong);
+
+  --font-display: var(--kb-font-display);
+  --font-sans: var(--kb-font-sans);
+  --font-mono: var(--kb-font-mono);
+
+  --radius-sm: var(--kb-radius-sm);
+  --radius-md: var(--kb-radius-md);
+  --radius-lg: var(--kb-radius-lg);
+  --radius-pill: var(--kb-radius-pill);
+}

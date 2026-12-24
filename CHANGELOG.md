@@ -2,6 +2,14 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.14.0] — 2026-12-24 (Module 14)
+### Added
+- Original dark-first Krikbuzz Live design token system (`frontend/src/styles/tokens.css`, mapped into Tailwind v4 `@theme` in `frontend/src/index.css`) covering midnight navy surfaces, vivid cricket emerald primary accent, restrained electric blue secondary accent, semantic status tokens, `Space Grotesk` / `Inter` / `JetBrains Mono` typography with fallbacks, spacing, radius, elevation, motion, focus-visible ring, and `prefers-reduced-motion` support.
+- Zero-dependency reusable UI library (`Button`, `IconButton`, `Card`, `Badge`, `LoadingIndicator`, `EmptyState`, `ErrorState`, inline SVG `Icons`), layout primitives (`PageContainer`, `SectionHeading`), navigation (`BrandMark`, `NavItem`), and cricket visual primitives (`TeamAvatar`, `ScoreTypography`, `LiveStatusIndicator`, `MatchStatusBadge`, `OversDisplay`, `StatPill`).
+- Responsive `AppShell` with skip link, sticky desktop top navigation, compact mobile header with accessible `aria-expanded` slide-down menu (Escape-to-close), footer, and zero-dependency typed History API router (`/`, `/matches`, `/leaderboard`).
+- Pages: `HomePage` (editorial hero, real live `/api/health` probe with retry, honest placeholder-dash primitive preview), `MatchesPage` (M15 placeholder), `LeaderboardPage` (M16 placeholder).
+- Vitest + React Testing Library suite (`8/8` tests passing, zero warnings) and clean `tsc -b && vite build`. Live browser 6-viewport screenshot/overflow verification marked **pending** (Chrome remote debugging unavailable).
+
 ## [0.13.0] — 2026-12-24 (Module 13)
 ### Added
 - Grounded AI innings summary system (`app/ai/summaries.py`, `app/schemas/summaries.py`, `app/services/summaries.py`, `app/api/summaries.py`) reusing existing M02 `innings_summaries` (`UNIQUE(innings_id)`, `CHECK` enforcing **exactly 3** highlights), M04 deterministic engine stats, and M10's `LLMProvider`.

@@ -74,6 +74,13 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     groq_api_key: str | None = None
 
+    # M11 Asynchronous grounded AI commentary micro-batch worker
+    commentary_worker_enabled: bool = False
+    commentary_batch_size: int = Field(default=6, ge=1, le=12)
+    commentary_flush_interval_seconds: float = Field(default=15.0, ge=1.0, le=60.0)
+    commentary_poll_interval_seconds: float = Field(default=2.0, ge=0.2, le=30.0)
+    commentary_advisory_lock_key: int = 202612210011
+
     @field_validator("cors_origins", "ws_allowed_origins")
     @classmethod
     def validate_origins_not_empty(cls, value: str) -> str:

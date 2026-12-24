@@ -105,6 +105,7 @@ flowchart LR
    - **Phase 1 — Ball lane:** `event_type="ball"` strict head-of-line `ORDER BY seq ASC, id ASC` (no `SKIP LOCKED` leapfrogging); poison/malformed rows log `CRITICAL` and halt visibly; woken post-commit by simulator, `/simulate`, and chat POST with `0.25s` (`<= 0.5s`) fallback poll.
    - **Phase 2 — Causal settlement lane (M08):** `prediction_settled` and `leaderboard` dispatched strictly after any unpublished ball with `ball.seq <= row.seq` is published.
    - **Phase 3 — Dedicated chat lane (M09):** `event_type="chat"` (`seq=NULL`, `idempotency_key="chat:{msg_id}"`) dispatched in insertion `id ASC` order; poison/retry halts only the chat lane and never blocks ball delivery or alters `ClientSession.last_sent_seq`.
+   - **Phase 4 — Dedicated commentary lane (M11):** `event_type="commentary"` (`seq=<ball_seq>`, `idempotency_key="commentary:{match_id}:{seq}"`) dispatched in insertion `id ASC` order; poison/retry halts only the commentary lane and never blocks ball delivery or alters `ClientSession.last_sent_seq`.
 8. **Shutdown Order:** Stop simulator → stop outbox dispatcher (leaving unpublished rows recoverable) → close WS clients with `1001` & cancel writer tasks.
 
 ## 6. AI Subsystems & Continuous Cost Model (2.5s Cadence)

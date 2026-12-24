@@ -14,6 +14,7 @@ from app.ai.moderation import AIChatModerator
 from app.ai.provider import build_llm_provider
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
+from app.api.commentary import router as commentary_router
 from app.api.matches import router as matches_router
 from app.api.predictions import router as predictions_router
 from app.api.ws import router as ws_router
@@ -23,6 +24,7 @@ from app.db.session import get_engine, get_session_factory
 from app.realtime.hub import MatchWebSocketHub
 from app.realtime.outbox_dispatcher import BallOutboxDispatcher, count_unpublished_ball_backlog
 from app.services.bootstrap import ensure_admin_user
+from app.services.commentary import CommentaryWorker
 from app.services.match_seed import ensure_demo_match_seeded
 from app.services.simulator import DemoMatchSimulator
 
@@ -50,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logger.info("Starting Krikbuzz Live backend (env=%s)", cfg.app_env)
         simulator: DemoMatchSimulator | None = None
         dispatcher: BallOutboxDispatcher | None = None
+        commentary_worker: CommentaryWorker | None = None
         session_factory = get_session_factory()
         ws_hub = MatchWebSocketHub(
             session_factory=session_factory,
@@ -62,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.ws_hub = ws_hub
         app.state.outbox_dispatcher = None
         app.state.simulator = None
+        app.state.commentary_worker = None
 
         if cfg.db_check_on_startup:
             db_version = check_database_connection(cfg.database_url)
@@ -101,8 +105,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 app.state.simulator = simulator
                 await simulator.start()
+            if cfg.commentary_worker_enabled:
+                commentary_worker = CommentaryWorker(
+                    engine=get_engine(),
+                    session_factory=session_factory,
+                    provider=app.state.llm_provider,
+                    match_id=cfg.demo_match_id,
+                    batch_size=cfg.commentary_batch_size,
+                    flush_interval_seconds=cfg.commentary_flush_interval_seconds,
+                    poll_interval_seconds=cfg.commentary_poll_interval_seconds,
+                    advisory_lock_key=cfg.commentary_advisory_lock_key,
+                    on_commit=dispatcher.notify if dispatcher is not None else None,
+                )
+                app.state.commentary_worker = commentary_worker
+                await commentary_worker.start()
         yield
         # Clean reverse-order shutdown: stop producers -> stop dispatcher -> close WS clients.
+        if commentary_worker is not None:
+            await commentary_worker.stop()
         if simulator is not None:
             await simulator.stop()
         if dispatcher is not None:
@@ -112,7 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Krikbuzz Live API",
-        version="0.10.0",
+        version="0.11.0",
         lifespan=lifespan,
     )
     app.state.settings = cfg
@@ -163,10 +183,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "poisonEvents": dispatcher.poison_events if dispatcher is not None else 0,
             "outboxIsLeader": dispatcher.is_leader if dispatcher is not None else False,
             "simulatorIsLeader": simulator.is_leader if simulator is not None else False,
+            "commentaryIsLeader": (
+                commentary_worker.is_leader
+                if (commentary_worker := request.app.state.commentary_worker) is not None
+                else False
+            ),
         }
 
     app.include_router(auth_router)
     app.include_router(chat_router)
+    app.include_router(commentary_router)
     app.include_router(matches_router)
     app.include_router(predictions_router)
     app.include_router(ws_router)

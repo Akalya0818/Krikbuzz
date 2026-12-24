@@ -49,7 +49,22 @@ def _validate_non_ball_outbox_row(row: WSOutbox) -> bool:
 
 _PREDICTION_EVENT_TYPES = ("prediction_settled", "leaderboard")
 _CHAT_EVENT_TYPE = "chat"
+_COMMENTARY_EVENT_TYPE = "commentary"
 _REQUIRED_CHAT_FIELDS = ("id", "matchId", "userId", "name", "text", "createdAt")
+
+
+def _validate_commentary_outbox_row(row: WSOutbox) -> bool:
+    payload = row.payload
+    if not isinstance(payload, dict):
+        return False
+    if payload.get("type") != "commentary":
+        return False
+    seq = payload.get("seq")
+    if isinstance(seq, bool) or not isinstance(seq, int) or seq < 1:
+        return False
+    if payload.get("source") not in ("ai", "template"):
+        return False
+    return isinstance(payload.get("text"), str) and bool(payload["text"].strip())
 
 
 def _validate_chat_outbox_row(row: WSOutbox) -> bool:
@@ -222,6 +237,40 @@ class BallOutboxDispatcher:
                 for r in rows
             ]
 
+    def _fetch_pending_commentary_rows_sync(
+        self, match_id: str, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        """Fetch unpublished commentary update rows strictly ordered by insertion id."""
+        with self._session_factory() as db:
+            db_now = db.execute(select(func.now())).scalar_one()
+            rows = (
+                db.execute(
+                    select(WSOutbox)
+                    .where(
+                        WSOutbox.match_id == match_id,
+                        WSOutbox.event_type == _COMMENTARY_EVENT_TYPE,
+                        WSOutbox.published_at.is_(None),
+                    )
+                    .order_by(WSOutbox.id.asc())
+                    .limit(limit)
+                )
+                .scalars()
+                .all()
+            )
+            return [
+                {
+                    "id": r.id,
+                    "match_id": r.match_id,
+                    "seq": r.seq,
+                    "event_type": r.event_type,
+                    "payload": r.payload,
+                    "attempts": r.attempts,
+                    "ready": (r.next_retry_at is None or r.next_retry_at <= db_now),
+                    "valid": _validate_commentary_outbox_row(r),
+                }
+                for r in rows
+            ]
+
     def _fetch_pending_match_ids_sync(self) -> list[str]:
         if self._match_id_filter is not None:
             return [self._match_id_filter]
@@ -231,7 +280,12 @@ class BallOutboxDispatcher:
                     select(WSOutbox.match_id)
                     .where(
                         WSOutbox.event_type.in_(
-                            ("ball", *_PREDICTION_EVENT_TYPES, _CHAT_EVENT_TYPE)
+                            (
+                                "ball",
+                                *_PREDICTION_EVENT_TYPES,
+                                _CHAT_EVENT_TYPE,
+                                _COMMENTARY_EVENT_TYPE,
+                            )
                         ),
                         WSOutbox.published_at.is_(None),
                     )
@@ -416,6 +470,36 @@ class BallOutboxDispatcher:
                     await asyncio.to_thread(self._mark_retry_sync, row["id"], row["attempts"])
                     logger.warning(
                         "Outbox chat dispatch failed (match_id=%s, id=%s): %s",
+                        match_id,
+                        row["id"],
+                        exc,
+                    )
+                    break
+
+            # Phase 4: Dedicated commentary lane (never blocks ball/settlement/chat lanes).
+            comm_rows = await asyncio.to_thread(
+                self._fetch_pending_commentary_rows_sync, match_id, 50
+            )
+            for row in comm_rows:
+                if not row["valid"]:
+                    self.poison_events += 1
+                    logger.critical(
+                        "POISON outbox commentary row (match_id=%s, outbox_id=%s)",
+                        match_id,
+                        row["id"],
+                    )
+                    break
+                if not row["ready"]:
+                    break
+                try:
+                    await self._hub.broadcast(match_id, row["payload"])
+                    await asyncio.to_thread(self._mark_published_sync, row["id"])
+                    sent += 1
+                    self.dispatched_count += 1
+                except Exception as exc:
+                    await asyncio.to_thread(self._mark_retry_sync, row["id"], row["attempts"])
+                    logger.warning(
+                        "Outbox commentary dispatch failed (match_id=%s, id=%s): %s",
                         match_id,
                         row["id"],
                         exc,

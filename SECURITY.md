@@ -39,4 +39,7 @@
   - `LLM_PROVIDER=fake` is forbidden in `APP_ENV=production`. Missing API keys on `groq`/`gemini` fail closed with HTTP **`503`** (never silently approving unmoderated chat).
   - Prompt-injection hygiene: untrusted chat text is serialized as a JSON payload (`{"message": "..."}`) with explicit system instructions to ignore embedded directives.
   - Two-short-transaction boundary: Tx 1 checks match (`404`) + advisory-locked rate limit (`429`, **0 LLM calls**); external HTTP call runs outside DB locks; Tx 2 re-verifies rate limit, persists `rejected` with **zero** outbox row (`422`), or atomically persists `approved` + `ws_outbox` (`201`). Rejected attempts still count toward the 5/10s cap to prevent LLM token-burn spam.
+- **M11 (AI Live Commentary Grounding):**
+  - Commentary is generated asynchronously from bounded verified `BallContextPacket` data with zero DB locks held during LLM HTTP calls.
+  - Strict grounding validator rejects hallucinated boundaries/sixes, wickets/wrong dismissal types, extras, scores, overs, run counts, uninvolved squad players, and unknown proper nouns; rejected lines stay honestly labeled `source='template'` (`model=NULL`), never `'ai'`.
 - **M12:** Typed read-only evidence tools, prompt-injection defense, numeric grounding validator.

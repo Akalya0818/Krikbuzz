@@ -24,8 +24,8 @@
 | *Early Deploy* | *Public HTTPS/WSS/DB/sim/reconnect feasibility check* | *Dec 22* | `PLANNED` | — | *Fly.io preferred; awaiting explicit provisioning approval* |
 | M08 | Predictions & leaderboard | Dec 22 | `APPROVED` | `3f9af9d` | Global lock order, idempotent 10/3/0, causal WS |
 | M09 | Persistent chat & rate limiting | Dec 22 | `APPROVED` | `0eb1e02` | 5 msg / 10s PG lock (429), plain text, chat lane |
-| M10 | LLM abstraction & AI moderation | Dec 22 | `AWAITING_REVIEW` | pending | Groq/Gemini/Fake adapters, fail-closed 503/422; live key bench pending |
-| M11 | Asynchronous AI commentary | Dec 22 | `NOT_STARTED` | — | 6-ball / 15s micro-batch, `template` vs `ai` |
+| M10 | LLM abstraction & AI moderation | Dec 22 | `APPROVED` | `0ab5007` | Groq/Gemini/Fake adapters, fail-closed 503/422; live key bench pending |
+| M11 | Asynchronous AI commentary | Dec 22 | `AWAITING_REVIEW` | pending | 6-ball/15s worker, grounding validator, `ai` vs `template` |
 | M12 | Grounded Ask the Match | Dec 22 | `NOT_STARTED` | — | Typed tools, evidence packet, validator |
 | M13 | AI innings summary | Dec 23 | `NOT_STARTED` | — | Exactly 3 factual highlights, 1 per innings |
 | M14 | Original design system & responsive app shell | Dec 23 | `NOT_STARTED` | — | Navy/charcoal + emerald, mobile-first |

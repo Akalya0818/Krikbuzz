@@ -4,13 +4,14 @@
 
 ## Fly.io Managed Postgres Developer Connection Budget
 - **Managed Postgres Developer limit:** **20 direct connections**.
-- **Dedicated long-lived advisory-lock connections (always held):**
+- **Dedicated long-lived advisory-lock connections (always held when enabled):**
   - Simulator leader lock (`202612210005`): **1 connection**
   - Outbox dispatcher leader lock (`202612210007`): **1 connection**
+  - Commentary worker leader lock (`202612210011`, opt-in via `COMMENTARY_WORKER_ENABLED=true`): **1 connection**
 - **Local dev pool (unchanged):** `DB_POOL_SIZE=8`, `DB_MAX_OVERFLOW=8` (max 16).
 - **Proposed Fly.io production pool (safely below 20 total):**
   - `DB_POOL_SIZE=6`
-  - `DB_MAX_OVERFLOW=6` (max **12** app connections + **2** advisory locks = **14** worst-case < **20**, leaving **6** connections headroom for Alembic migrations, health probes, and ops inspection!).
+  - `DB_MAX_OVERFLOW=6` (max **12** app connections + **3** advisory locks when commentary worker is enabled = **15** worst-case < **20**, leaving **5** connections headroom for Alembic migrations, health probes, and ops inspection!).
 - **Application RAM (256 MB vs 512 MB):** Measured idle+simulator Docker container footprint in M08:
   - `krikbuzz-backend`: **`69.67 MiB`** (`69.27 MiB` pre-rebuild)
   - `krikbuzz-postgres`: **`60.56 MiB`** (`60.7 MiB` pre-rebuild)

@@ -118,3 +118,16 @@ Honest log of where AI assistance is used during development, how outputs are ve
 - **Verification Performed:**
   - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`60 passed, 1 warning` in `32.71s`**.
   - Rebuilt `krikbuzz-backend` cleanly (`71.76 MiB`), verified live fail-closed HTTP `503` (0 rows written, 0 unmoderated chat broadcast, live ball `seq=1947` unaffected).
+
+## Module 11 — AI Live Commentary (2026-12-24)
+
+- **AI Assistance Used:**
+  - Authored `app/ai/commentary.py`, `app/schemas/commentary.py`, `app/services/commentary.py`, `app/api/commentary.py`, `tests/test_ai_commentary.py`, added Phase 4 commentary lane to `outbox_dispatcher.py`, and wired optional `CommentaryWorker` into `main.py` & `config.py`.
+- **Issues Caught & Fixed During Verification:**
+  - Fixed helper typo `_runs_batter_is_six` in `app/ai/commentary.py`.
+  - Fixed wicket test fixture in `test_ai_commentary.py` to supply `dismissed_player_id` (M04 cricket engine caught missing field immediately).
+  - Wrapped one `E501` line in `tests/test_ai_commentary.py`.
+- **Verification Performed:**
+  - Inspected live `ai_commentary` and `ai_jobs` tables (zero Alembic migration needed).
+  - `ruff check app tests alembic/env.py` clean; full live PostgreSQL 16 suite **`64 passed, 1 warning` in `33.16s`**.
+  - Rebuilt `krikbuzz-backend` cleanly (`71.93 MiB`), ran live `GET /api/matches/demo/commentary` (`12.6 ms`, honest `source="template"`) and WS live ball cadence check (`2.484s` inter-ball gap).

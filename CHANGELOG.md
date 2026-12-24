@@ -2,6 +2,14 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.11.0] — 2026-12-24 (Module 11)
+### Added
+- Grounded AI commentary generator & validator (`app/ai/commentary.py`) with bounded `BallContextPacket`, strict Pydantic `CommentaryBatchOutput`, factual deterministic fallback for every delivery type, and validator rejecting hallucinated sixes, boundaries, wickets, wrong dismissal types, extras, scores, overs, run counts, uninvolved squad players, and invented proper nouns.
+- Non-blocking micro-batched commentary worker (`app/services/commentary.py`) using existing M02 `ai_jobs` (`kind='commentary_batch'`, unique `idempotency_key`, `SKIP LOCKED`, `max_attempts=3` → `dead_letter`) and updating `ai_commentary` in place (`source='template'` → `'ai'`, `model=<model>`) with zero DB locks held during LLM HTTP calls. Single-leader PostgreSQL advisory lock `202612210011` (`COMMENTARY_WORKER_ENABLED=false` by default until real API key configured).
+- Dedicated Phase 4 `commentary` lane in `BallOutboxDispatcher` (independent of ball/settlement/chat lanes; never mutates `last_sent_seq`).
+- Public `GET /api/matches/{match_id}/commentary?limit=50` endpoint (`1..200`, ascending `seq`, `Cache-Control: no-store`, honest `template` vs `ai` labeling).
+- Full unit & live PostgreSQL 16 test suite (`tests/test_ai_commentary.py`).
+
 ## [0.10.0] — 2026-12-24 (Module 10)
 ### Added
 - Provider-agnostic LLM abstraction (`app/ai/provider.py`) with Python 3.13 generic `LLMProvider` protocol, strict JSON + Pydantic validation, timeouts, bounded transient retries, token/latency metrics, `GroqProvider`, `GeminiProvider` (key sent in `x-goog-api-key` header, never URL), and test-only `FakeLLMProvider` (forbidden in `production`). Reuses pinned `httpx==0.28.1` with zero new dependencies.

@@ -2,6 +2,11 @@
 
 All notable changes to Krikbuzz Live are documented here.
 
+## [0.27.0] — 2026-12-24 (Module 27)
+### Added
+- Final walkthrough & demonstration guide (`WALKTHROUGH.md`) covering the 3-minute live demo sequence, 10-minute technical deep dive, 12 interviewer Q&A pairs, startup & honest fallback plans, and evidence checklist.
+- Created `docs/modules/module-27.md` and linked `WALKTHROUGH.md` from `README.md`.
+
 ## [0.26.0] — 2026-12-24 (Module 26)
 ### Added
 - Competition submission dossier (`SUBMISSION.md`) and comprehensive security audit report (`docs/modules/module-26.md`).

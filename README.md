@@ -71,6 +71,6 @@ npm run test:e2e
 - **Real external Web Push & physical device microphone/install tests** were not executed.
 
 ## Documentation Index
-- [SUBMISSION.md](SUBMISSION.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DEPLOYMENT.md](DEPLOYMENT.md)
+- [SUBMISSION.md](SUBMISSION.md) · [WALKTHROUGH.md](WALKTHROUGH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DEPLOYMENT.md](DEPLOYMENT.md)
 - [API_CONTRACT.md](API_CONTRACT.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [DECISIONS.md](DECISIONS.md)
 - [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md) · [PROGRESS.md](PROGRESS.md) · [CHANGELOG.md](CHANGELOG.md) · [AI_USAGE.md](AI_USAGE.md)

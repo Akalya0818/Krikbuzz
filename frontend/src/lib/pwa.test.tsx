@@ -1,7 +1,8 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import manifestJson from "../../public/manifest.webmanifest?raw";
 import swSource from "../../public/sw.js?raw";
+import { usePwa } from "../hooks/usePwa";
 import { MatchCentrePage } from "../pages/MatchCentrePage";
 import type { MatchDetailResponse } from "../types/match";
 import { AuthProvider } from "./auth";
@@ -197,5 +198,111 @@ describe("MatchCentrePage offline scorecard & reconnection (M23)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/no offline scorecard is cached/i);
     });
+  });
+});
+
+describe("usePwa service worker controllerchange reload handling (M23)", () => {
+  const originalLocation = window.location;
+  const originalSwDescriptor = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+
+  function setupMockServiceWorker(initialController: object | null) {
+    const listeners = new Map<string, Set<EventListener>>();
+    const reload = vi.fn();
+
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        ...originalLocation,
+        reload,
+      },
+    });
+
+    const swMock = {
+      controller: initialController,
+      register: vi.fn().mockResolvedValue({
+        waiting: null,
+        addEventListener: vi.fn(),
+      }),
+      addEventListener: vi.fn((type: string, cb: EventListener) => {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)?.add(cb);
+      }),
+      removeEventListener: vi.fn((type: string, cb: EventListener) => {
+        listeners.get(type)?.delete(cb);
+      }),
+    };
+
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: swMock,
+    });
+
+    const dispatchControllerChange = () => {
+      const event = new Event("controllerchange");
+      for (const cb of listeners.get("controllerchange") ?? []) {
+        cb(event);
+      }
+    };
+
+    return { reload, swMock, dispatchControllerChange };
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("MODE", "production");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
+    if (originalSwDescriptor) {
+      Object.defineProperty(navigator, "serviceWorker", originalSwDescriptor);
+    } else {
+      Reflect.deleteProperty(navigator, "serviceWorker");
+    }
+  });
+
+  it("does not reload on first-visit controller acquisition, then reloads exactly once on a subsequent update", () => {
+    const { reload, swMock, dispatchControllerChange } = setupMockServiceWorker(null);
+
+    const { unmount } = renderHook(() => usePwa());
+
+    act(() => {
+      dispatchControllerChange();
+    });
+    expect(reload).not.toHaveBeenCalled();
+
+    act(() => {
+      dispatchControllerChange();
+      dispatchControllerChange();
+    });
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(swMock.removeEventListener).toHaveBeenCalledWith(
+      "controllerchange",
+      expect.any(Function),
+    );
+  });
+
+  it("reloads exactly once when an already-controlled page receives a service-worker update", () => {
+    const { reload, swMock, dispatchControllerChange } = setupMockServiceWorker({});
+
+    const { unmount } = renderHook(() => usePwa());
+
+    act(() => {
+      dispatchControllerChange();
+      dispatchControllerChange();
+    });
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(swMock.removeEventListener).toHaveBeenCalledWith(
+      "controllerchange",
+      expect.any(Function),
+    );
   });
 });

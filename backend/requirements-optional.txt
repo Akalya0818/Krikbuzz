@@ -1,0 +1,3 @@
+# Optional dependencies for horizontal WebSocket scaling (Module 22 / docker-compose.multi.yml).
+# Kept separate from requirements.txt so single-instance deployments remain minimal.
+redis==5.2.1

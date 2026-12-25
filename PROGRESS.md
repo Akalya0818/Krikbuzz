@@ -2,7 +2,7 @@
 
 **Competition:** India AI Open 2026 (Full Stack Developer – Build)  
 **Target Window:** Dec 21–26, 2026  
-**Last Updated:** 2026-12-24  
+**Last Updated:** 2026-12-25  
 
 ## Status Lifecycle
 `NOT_STARTED` → `PLANNED` → `AWAITING_APPROVAL` → `IN_PROGRESS` → `TESTING` → `AWAITING_REVIEW` → `APPROVED` | `BLOCKED`
@@ -46,7 +46,19 @@
 | M24 | Wicket push notifications *(bonus)* | Dec 25 | `APPROVED` | `915594c` | Push DB models, migration, VAPID-ready API, SW push/click guards, NotificationSettings UI |
 | M25 | Voice Ask the Match *(bonus)* | Dec 25 | `APPROVED` | `97430ed` | Browser-native SpeechRecognition & SpeechSynthesis hooks, text fallback, 58/58 Vitest |
 | M26 | Final security audit, docs & submission prep | Dec 25 | `APPROVED` | `035b920` | Static/secret/npm audit, SUBMISSION.md, README/ARCH/SECURITY updated |
-| M27 | Technical walkthrough preparation | Dec 26 | `AWAITING_REVIEW` | pending | `WALKTHROUGH.md` (3m demo, 10m deep dive, 12 Q&A, fallbacks, evidence checklist) |
+| M27 | Technical walkthrough preparation | Dec 26 | `APPROVED` | `d8a71d6` | `WALKTHROUGH.md` (3m demo, 10m deep dive, 12 Q&A, fallbacks, evidence checklist) |
+
+## Post-Roadmap & Final Local Release Verification (`FINAL_COMPLETION_REPORT.md`)
+- **Alembic:** `3c4b262ba623` → **`m24_push_notifications (head)`** (`PASS`, 19 tables, `round2_krikbuzz_pgdata` intact).
+- **Backend Ruff & pytest (live PG 16.16):** `ruff`: `All checks passed!`; `pytest`: **`103 passed, 0 failed, 0 skipped, 1 warning`** (`79.83s`).
+- **Rebuilt backend (`d8a71d6`) endpoint probes:** **`PASS`** — `/api/health`, `/api/health/ready`, `/api/health/realtime`, `/api/metrics`, `/api/push/config`, `/api/matches` all HTTP `200`.
+- **Live 50-client WS (`load_test_ws.py`):** **`150/150` received, `0` miss/dup/OOO, MAX `59.1 ms`** (`PASS`).
+- **Live 20-client HTTP (`load_test_m21.py`):** **`140.3 RPS`, `0` 5xx/conn errors** (`PASS`, pre-M20 image).
+- **Real Redis 7.4.12 multi-instance (`docker-compose.multi.yml`):** **`PASS`** — `backend-a` (`8001`) & `backend-b` (`8002`) both `{"status":"ready","database":"ok","redis":"ok"}`, single leader (`backend-b`), `10/10` WS clients (`30/30` balls `[17,18,19]`, `0` dup/miss/OOO, `7.22s`), `A → B` reconnect `[20,21]`, optional `redis==5.2.1` isolated in `backend/requirements-optional.txt`.
+- **Live Auth / RBAC / Predictions API edge cases:** **`PASS`** — signup `200`, dup `409`, role escalation `422`, `/simulate` anon `401`/fan `403`, prediction `201` (DB persisted), unauth `401`, bad bucket `422`, stale cycle `409`, locked over `409`, dup `409`, chat `503`, ask `503`.
+- **M23 `usePwa.ts` reload fix & `768px` tablet navbar fix:** **`PASS`** — PWA Vitest **`8/8`**, full Vitest **`9/9` files / `60/60`**, `typecheck` **`0` errors**, `build` **`360.16 kB`**, Playwright E2E **`7/7`**.
+- **Real-backend Playwright E2E (no mocks):** **`PASS`** — `navCount=1` on `/` and fresh mobile `/matches/demo` (`hasController=true`), real WS `[6391,6392,6393]`, real UI prediction submit **`201`** (`Over 6 ✓`), `/api/push/config` `200`, `0` `404`s, `2` expected `503`s (`/chat`, `/ask`), `0px` overflow (`1440`/`768`/`390`). Temp users cleaned (`remaining_users = 0`).
+- **Remaining external items:** `GROQ_API_KEY` / `GEMINI_API_KEY` (unconfigured locally), VAPID keys (optional), GitHub push & public HTTPS/WSS deployment (awaiting approval).
 
 ## Key Milestone Checkpoints
 - **Local First:** Build & verify M00–M07 locally via Docker Compose PostgreSQL 16.

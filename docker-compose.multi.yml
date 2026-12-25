@@ -1,8 +1,11 @@
 # Krikbuzz Live — Local Two-Instance Scaling Stack (Module 22)
 # Usage: docker compose -f docker-compose.multi.yml up -d --build
-# NOTE: Requires optional 'redis' Python package in backend image for live Redis Pub/Sub.
+# Builds backend image with optional 'redis' Python package (INSTALL_REDIS=true).
+# Dedicated project name prevents container/volume collisions with docker-compose.yml.
 # PostgreSQL and Redis are internal-only (zero host ports exposed).
 # Local single-instance development stays on docker-compose.yml (untouched).
+
+name: krikbuzz-multi
 
 services:
   postgres:
@@ -36,10 +39,31 @@ services:
       timeout: 3s
       retries: 10
 
-  backend-a:
+  migrate:
+    image: round2-backend-redis:latest
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        INSTALL_REDIS: "true"
+    container_name: krikbuzz-migrate-multi
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-krikbuzz}:${POSTGRES_PASSWORD:-change-me-local-only}@postgres:5432/${POSTGRES_DB:-krikbuzz}
+    command: ["alembic", "upgrade", "head"]
+    networks:
+      - krikbuzz_multi_net
+
+  backend-a:
+    image: round2-backend-redis:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        INSTALL_REDIS: "true"
     container_name: krikbuzz-backend-a
     restart: unless-stopped
     stop_grace_period: 20s
@@ -48,6 +72,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       APP_ENV: development
       INSTANCE_ID: backend-a
@@ -74,9 +100,12 @@ services:
       retries: 5
 
   backend-b:
+    image: round2-backend-redis:latest
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        INSTALL_REDIS: "true"
     container_name: krikbuzz-backend-b
     restart: unless-stopped
     stop_grace_period: 20s
@@ -85,6 +114,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       APP_ENV: development
       INSTANCE_ID: backend-b

@@ -1,7 +1,7 @@
 # KrikBuzz Live — Final Technical Walkthrough & Demonstration Guide
 
 > **Purpose:** Preparation for the 20-minute AI Open 2026 technical walkthrough & live demonstration.  
-> **Repository checkpoint:** `035b920` (M00–M26 complete locally; no public hosting provisioned yet).
+> **Repository checkpoint:** M00–M27 complete & locally verified (see [FINAL_COMPLETION_REPORT.md](FINAL_COMPLETION_REPORT.md)); GitHub push & public hosting pending user approval.
 
 ---
 
@@ -70,7 +70,7 @@
 
 ## 5. Pre-Demo Checklist, Startup & Fallback Plans
 
-### Startup (When Docker Desktop Is Running)
+### Startup (Docker Desktop + Local Dev)
 ```powershell
 # 1. Start PostgreSQL 16 + FastAPI backend
 docker compose up -d --build
@@ -80,11 +80,12 @@ Invoke-RestMethod http://localhost:8000/api/health/ready
 # 3. Start frontend
 cd frontend; npm run dev
 ```
+For the two-instance Redis 7 scaling demo (`8001` ↔ `8002`):
+```powershell
+docker compose -f docker-compose.multi.yml up -d --build
+```
 
 ### Fallback Plans (Honest & Safe)
-- **If Docker Desktop is unavailable (current local state):**
-  - Run `cd frontend; npm run test:e2e` (uses real Google Chrome + built `dist/` + deterministic contract mocks) and show the captured PNG artifacts in `frontend/test-results/viewports/`.
-  - Run `backend\.venv\Scripts\python.exe tests/load_test_m21.py --mode inprocess --clients 50 --balls 20` for live 50-client WS/HTTP numbers.
 - **If `GROQ_API_KEY` / `GEMINI_API_KEY` are absent:** Demonstrate the intentional fail-closed **`503`** response on `/ask` and `/chat`, and the honest **`Template`** / **`Template Fallback`** labels on commentary & innings summaries.
 - **If microphone / `SpeechRecognition` is unavailable:** Show the honest unsupported-browser message and complete the Ask the Match flow via text entry.
 

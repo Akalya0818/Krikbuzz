@@ -28,7 +28,12 @@ export function usePwa() {
       return () => window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
     }
 
+    let hadController = Boolean(navigator.serviceWorker.controller);
     const onControllerChange = () => {
+      if (!hadController) {
+        hadController = true;
+        return;
+      }
       if (refreshingRef.current) return;
       refreshingRef.current = true;
       window.location.reload();

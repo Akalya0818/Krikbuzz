@@ -1,15 +1,20 @@
 # Stage 1: build Python wheel dependencies cleanly without shipping build tools
 FROM python:3.13-slim AS builder
 
+ARG INSTALL_REDIS=false
+
 ENV PIP_NO_CACHE_DIR=1 \
     PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /build
-COPY requirements.txt .
-RUN pip wheel --wheel-dir /wheels -r requirements.txt
+COPY requirements.txt requirements-optional.txt ./
+RUN pip wheel --wheel-dir /wheels -r requirements.txt \
+    && if [ "$INSTALL_REDIS" = "true" ]; then pip wheel --wheel-dir /wheels -r requirements-optional.txt; fi
 
 # Stage 2: minimal non-root runtime image
 FROM python:3.13-slim AS runtime
+
+ARG INSTALL_REDIS=false
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -18,8 +23,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY --from=builder /wheels /wheels
-COPY requirements.txt .
-RUN pip install --no-index --find-links=/wheels -r requirements.txt && rm -rf /wheels
+COPY requirements.txt requirements-optional.txt ./
+RUN pip install --no-index --find-links=/wheels -r requirements.txt \
+    && if [ "$INSTALL_REDIS" = "true" ]; then pip install --no-index --find-links=/wheels -r requirements-optional.txt; fi \
+    && rm -rf /wheels
 
 RUN useradd --create-home --shell /usr/sbin/nologin appuser
 COPY alembic.ini ./

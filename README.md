@@ -5,7 +5,7 @@ A mobile-first, real-time cricket match centre with grounded AI commentary, Q&A,
 Built for the **India AI Open 2026** (Full Stack Developer – Build track).
 
 ## Status
-Modules **M00–M25** implemented and committed locally; **M26 (Final Security Audit, Docs & Submission Prep)** is `AWAITING_REVIEW`. See [PROGRESS.md](PROGRESS.md) and [SUBMISSION.md](SUBMISSION.md).
+Modules **M00–M27** are complete locally and verified against live PostgreSQL 16.16, real Redis 7.4.12 (two-instance Pub/Sub), and real Google Chrome Playwright E2E. See [FINAL_COMPLETION_REPORT.md](FINAL_COMPLETION_REPORT.md), [POST_ROADMAP_VERIFICATION.md](POST_ROADMAP_VERIFICATION.md), and [PROGRESS.md](PROGRESS.md).
 
 ## Core Features
 - **Deterministic Cricket Engine (M04):** Pure, immutable Python scoring engine (runs, wides, no-balls, byes, leg-byes, wickets, overs formatting, strike rotation, chase targets, seeded RNG).
@@ -64,13 +64,14 @@ npm run build
 npm run test:e2e
 ```
 
-## Known Limitations
+## Known Limitations & Remaining External Steps
 - **No public deployment provisioned yet** (Fly.io preferred pending explicit approval).
-- **Docker Desktop was unavailable during M19–M26**; live PG16 pytest (45 tests), live-backend Playwright (`E2E_LIVE_BACKEND=true`), live Redis 7 multi-container tests, and Alembic M24 migration execution remain queued for when Docker is running.
-- **No local `GROQ_API_KEY` / `GEMINI_API_KEY` configured**; AI moderation (`POST /chat`) and Ask (`POST /ask`) correctly fail closed with HTTP `503`.
-- **Real external Web Push & physical device microphone/install tests** were not executed.
+- **No GitHub remote push performed yet** (awaiting user approval).
+- **No local `GROQ_API_KEY` / `GEMINI_API_KEY` configured**; AI moderation (`POST /chat`) and Ask (`POST /ask`) correctly fail closed with HTTP `503`. Set either key in `.env` (and `COMMENTARY_WORKER_ENABLED=true` for live commentary upgrades).
+- **Real external Web Push (`VAPID_*`) & physical device microphone/install tests** were not executed.
 
 ## Documentation Index
-- [SUBMISSION.md](SUBMISSION.md) · [WALKTHROUGH.md](WALKTHROUGH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DEPLOYMENT.md](DEPLOYMENT.md)
+- [FINAL_COMPLETION_REPORT.md](FINAL_COMPLETION_REPORT.md) · [POST_ROADMAP_VERIFICATION.md](POST_ROADMAP_VERIFICATION.md) · [SUBMISSION.md](SUBMISSION.md) · [WALKTHROUGH.md](WALKTHROUGH.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DEPLOYMENT.md](DEPLOYMENT.md)
 - [API_CONTRACT.md](API_CONTRACT.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [DECISIONS.md](DECISIONS.md)
 - [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md) · [PROGRESS.md](PROGRESS.md) · [CHANGELOG.md](CHANGELOG.md) · [AI_USAGE.md](AI_USAGE.md)

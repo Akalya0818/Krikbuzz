@@ -66,7 +66,7 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
             <div className="flex items-center gap-6 min-w-0">
               <BrandMark onNavigate={handleNavigate} />
 
-              <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
+              <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1">
                 {NAV_ITEMS.map((item) => (
                   <NavItem
                     key={item.target.name}
@@ -90,7 +90,7 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
               )}
               {statusSlot && <div className="hidden sm:flex items-center">{statusSlot}</div>}
               {authSlot && <div className="hidden sm:flex items-center">{authSlot}</div>}
-              <div className="md:hidden">
+              <div className="lg:hidden">
                 <IconButton
                   label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
                   aria-expanded={mobileMenuOpen}
@@ -108,7 +108,7 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
           <nav
             id="mobile-navigation-panel"
             aria-label="Mobile navigation"
-            className="border-t border-[var(--kb-border)] bg-[var(--kb-bg-secondary)] md:hidden"
+            className="border-t border-[var(--kb-border)] bg-[var(--kb-bg-secondary)] lg:hidden"
           >
             <PageContainer className="py-3 flex flex-col gap-1">
               {NAV_ITEMS.map((item) => (

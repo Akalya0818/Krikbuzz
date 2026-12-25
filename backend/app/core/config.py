@@ -74,6 +74,11 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     groq_api_key: str | None = None
 
+    # Ask the Match cost-control safeguards (rate limit + short seq-keyed cache)
+    ask_rate_limit_max: int = Field(default=10, ge=1, le=120)
+    ask_rate_limit_window_seconds: int = Field(default=60, ge=5, le=3600)
+    ask_cache_ttl_seconds: int = Field(default=15, ge=0, le=300)
+
     # M11 Asynchronous grounded AI commentary micro-batch worker
     commentary_worker_enabled: bool = False
     commentary_batch_size: int = Field(default=6, ge=1, le=12)

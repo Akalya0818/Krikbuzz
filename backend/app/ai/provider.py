@@ -193,7 +193,7 @@ class GeminiProvider:
         self,
         *,
         api_key: str | None,
-        model: str = "gemini-2.5-flash-lite",
+        model: str = "gemini-3.5-flash-lite",
         timeout_seconds: float = 5.0,
         max_retries: int = 1,
         thinking_budget: int | None = None,
@@ -392,7 +392,7 @@ def build_llm_provider(settings: Settings) -> LLMProvider:
     if settings.llm_provider == "gemini":
         return GeminiProvider(
             api_key=settings.gemini_api_key,
-            model=settings.llm_model or "gemini-2.5-flash-lite",
+            model=settings.llm_model or "gemini-3.5-flash-lite",
             timeout_seconds=settings.llm_timeout_seconds,
             max_retries=settings.llm_max_retries,
         )

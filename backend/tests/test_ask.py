@@ -403,11 +403,16 @@ class TestAskTheMatchLivePostgres:
         # Provider timeout & malformed JSON -> clean 503
         for fault in ("timeout", "malformed_json"):
             fake.fault = fault
-            rf = client.post(f"/api/matches/{match_id}/ask", json={"question": "Score?"})
+            rf = client.post(
+                f"/api/matches/{match_id}/ask", json={"question": f"Score fault {fault}?"}
+            )
             assert rf.status_code == 503
 
         # Concurrent requests succeed cleanly (no locks held during LLM call)
         fake.fault = None
+        from app.api.ask import reset_ask_guards
+
+        reset_ask_guards()
 
         def ask_one(_i: int) -> int:
             return client.post(
@@ -416,3 +421,31 @@ class TestAskTheMatchLivePostgres:
 
         with ThreadPoolExecutor(max_workers=5) as pool:
             assert list(pool.map(ask_one, range(5))) == [200] * 5
+
+
+def test_ask_cost_control_cache_and_rate_limit() -> None:
+    from app.api.ask import (
+        _check_rate_limit,
+        _get_cached_answer,
+        _put_cached_answer,
+        reset_ask_guards,
+    )
+    from app.schemas.ask import AskResponse
+
+    reset_ask_guards()
+    sample = AskResponse(answer="Score is 24/1.", verified=True, supported=True, evidence={})
+
+    # Same (match_id, last_seq, normalized question) hits cache within TTL; new seq misses.
+    _put_cached_answer("demo", 10, "current score?", sample, ttl_seconds=15, now=100.0)
+    assert _get_cached_answer("demo", 10, "current score?", now=105.0) == sample
+    assert _get_cached_answer("demo", 11, "current score?", now=105.0) is None
+    assert _get_cached_answer("demo", 10, "current score?", now=116.0) is None
+
+    # Rolling rate limit blocks request #3 within the window with Retry-After >= 1.
+    assert _check_rate_limit("ip-1", limit=2, window_seconds=60, now=100.0) is None
+    assert _check_rate_limit("ip-1", limit=2, window_seconds=60, now=101.0) is None
+    retry = _check_rate_limit("ip-1", limit=2, window_seconds=60, now=102.0)
+    assert retry is not None and retry >= 1
+    assert _check_rate_limit("ip-2", limit=2, window_seconds=60, now=102.0) is None
+    assert _check_rate_limit("ip-1", limit=2, window_seconds=60, now=161.0) is None
+    reset_ask_guards()

@@ -1,19 +1,23 @@
+import { useEffect, useState } from "react";
 import { LiveStatusIndicator } from "../components/cricket/LiveStatusIndicator";
-import { MatchStatusBadge } from "../components/cricket/MatchStatusBadge";
 import { OversDisplay } from "../components/cricket/OversDisplay";
 import { ScoreTypography } from "../components/cricket/ScoreTypography";
 import { StatPill } from "../components/cricket/StatPill";
 import { TeamAvatar } from "../components/cricket/TeamAvatar";
 import { PageContainer } from "../components/layout/PageContainer";
-import { SectionHeading } from "../components/layout/SectionHeading";
-import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { ErrorState } from "../components/ui/ErrorState";
-import { ArrowRightIcon, CheckCircleIcon, ClockIcon } from "../components/ui/Icons";
-import { LoadingIndicator } from "../components/ui/LoadingIndicator";
-import { clientEnv } from "../lib/env";
+import {
+  ArrowRightIcon,
+  CheckCircleIcon,
+  SignalIcon,
+  TrophyIcon,
+} from "../components/ui/Icons";
+import { Skeleton } from "../components/ui/Skeleton";
+import { fetchMatches } from "../lib/api";
 import type { AppRoute } from "../lib/router";
+import type { MatchListItem } from "../types/match";
 
 export type HealthState =
   | { status: "checking" }
@@ -26,119 +30,248 @@ export interface HomePageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
+const FEATURES: ReadonlyArray<{
+  icon: "signal" | "trophy" | "check";
+  title: string;
+  description: string;
+  accent: string;
+}> = [
+  {
+    icon: "signal",
+    title: "Ball-by-Ball Live",
+    description:
+      "Instant scorecards, over timelines, and seamless catch-up the moment you reconnect.",
+    accent: "text-[var(--kb-accent-primary)] bg-[var(--kb-accent-primary-muted)]",
+  },
+  {
+    icon: "trophy",
+    title: "Predictions & Fan Chat",
+    description:
+      "Call the next over's runs, earn points on the live leaderboard, and react safely with fans.",
+    accent: "text-[var(--kb-accent-secondary)] bg-[var(--kb-accent-secondary-muted)]",
+  },
+  {
+    icon: "check",
+    title: "Grounded AI Insights",
+    description:
+      "Every commentary line, innings recap, and Q&A answer is backed by verified match stats.",
+    accent: "text-[var(--kb-warning)] bg-[var(--kb-warning-bg)]",
+  },
+];
+
 export function HomePage({ health, onRetryHealth, onNavigate }: HomePageProps) {
+  const [featuredMatch, setFeaturedMatch] = useState<MatchListItem | null>(null);
+  const [loadingMatch, setLoadingMatch] = useState(true);
+
+  useEffect(() => {
+    if (health.status !== "ok") {
+      setLoadingMatch(false);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingMatch(true);
+    void fetchMatches(controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const preferred = res.matches.find((m) => m.id === "demo") ?? res.matches[0] ?? null;
+        setFeaturedMatch(preferred);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFeaturedMatch(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingMatch(false);
+      });
+    return () => controller.abort();
+  }, [health.status]);
+
   return (
     <PageContainer className="flex flex-col gap-10">
-      <section className="rounded-[var(--kb-radius-lg)] border border-[var(--kb-border)] bg-[var(--kb-surface)] p-6 sm:p-8 lg:p-10 shadow-[var(--kb-shadow-md)]">
-        <div className="max-w-2xl">
-          <Badge variant="upcoming" icon={<ClockIcon className="h-3.5 w-3.5" />}>
-            Module 15 · Live Match Centre
-          </Badge>
-          <h1 className="mt-4 text-[var(--kb-text-display)] font-bold leading-[1.1] text-[var(--kb-text-primary)]">
-            Live cricket, engineered for every ball.
-          </h1>
-          <p className="mt-4 text-[var(--kb-text-body)] leading-relaxed text-[var(--kb-text-secondary)]">
-            Krikbuzz Live pairs a deterministic scoring engine and race-free WebSocket replay with
-            grounded AI commentary, predictions, and moderated fan chat.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Button variant="primary" size="lg" onClick={() => onNavigate({ name: "match", matchId: "demo" })}>
-              Open Live Demo Match
-              <ArrowRightIcon className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="lg" onClick={() => onNavigate({ name: "matches" })}>
-              Browse Matches
-            </Button>
+      <section className="relative overflow-hidden rounded-[var(--kb-radius-lg)] border border-[var(--kb-border)] bg-[var(--kb-surface)] p-6 sm:p-8 lg:p-12 shadow-[var(--kb-shadow-md)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[var(--kb-accent-primary)]/12 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 left-12 h-72 w-72 rounded-full bg-[var(--kb-accent-secondary)]/10 blur-3xl"
+        />
+
+        <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--kb-live)]/35 bg-[var(--kb-live-bg)] px-3 py-1">
+              <LiveStatusIndicator label="Live Match Centre" />
+            </div>
+
+            <h1 className="mt-5 text-[2rem] sm:text-[2.5rem] lg:text-[3rem] font-extrabold leading-[1.06] tracking-tight text-[var(--kb-text-primary)]">
+              Every ball. Every prediction.{" "}
+              <span className="text-[var(--kb-accent-primary)]">Live.</span>
+            </h1>
+
+            <p className="mt-4 max-w-xl text-[var(--kb-text-body)] leading-relaxed text-[var(--kb-text-secondary)]">
+              Follow real-time cricket scores, call the next over, chat with fans, and ask
+              verified AI questions — built for fast, effortless matchday viewing.
+            </p>
+
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={() =>
+                  onNavigate({ name: "match", matchId: featuredMatch?.id ?? "demo" })
+                }
+              >
+                Watch Live Match
+                <ArrowRightIcon className="h-4 w-4" />
+              </Button>
+              <Button variant="outline" size="lg" onClick={() => onNavigate({ name: "matches" })}>
+                Browse Matches
+              </Button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="rounded-[var(--kb-radius-md)] border border-[var(--kb-border-strong)] bg-[var(--kb-bg-primary)]/75 p-5 backdrop-blur-sm shadow-[var(--kb-shadow-sm)]">
+              {loadingMatch ? (
+                <div className="flex flex-col gap-4" role="status" aria-label="Loading live match">
+                  <Skeleton className="h-5 w-28" />
+                  <Skeleton className="h-7 w-full" />
+                  <Skeleton className="h-12 w-40" />
+                  <div className="grid grid-cols-3 gap-2">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                  </div>
+                </div>
+              ) : featuredMatch ? (
+                <div className="flex flex-col gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <LiveStatusIndicator label="On Air Now" />
+                    <span className="kb-tabular whitespace-nowrap text-[var(--kb-text-xs)] font-medium text-[var(--kb-text-muted)]">
+                      {featuredMatch.oversPerInnings} ov match
+                      {featuredMatch.innings ? ` · Inn ${featuredMatch.innings}` : ""}
+                    </span>
+                  </div>
+
+                  <div>
+                    <p className="text-[var(--kb-text-sm)] font-semibold text-[var(--kb-text-primary)]">
+                      {featuredMatch.title}
+                    </p>
+                    <div className="mt-3 flex items-center gap-2.5">
+                      <TeamAvatar code={featuredMatch.teamA.shortCode} tone="emerald" size="sm" />
+                      <span className="text-[var(--kb-text-xs)] font-semibold text-[var(--kb-text-secondary)]">
+                        {featuredMatch.teamA.shortCode}
+                      </span>
+                      <span className="text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">vs</span>
+                      <TeamAvatar code={featuredMatch.teamB.shortCode} tone="blue" size="sm" />
+                      <span className="text-[var(--kb-text-xs)] font-semibold text-[var(--kb-text-secondary)]">
+                        {featuredMatch.teamB.shortCode}
+                      </span>
+                    </div>
+                  </div>
+
+                  {featuredMatch.scoreboard ? (
+                    <>
+                      <div className="flex items-baseline justify-between gap-3 border-t border-[var(--kb-border)] pt-4">
+                        <div className="flex items-baseline gap-2.5">
+                          <ScoreTypography
+                            runs={featuredMatch.scoreboard.runs}
+                            wickets={featuredMatch.scoreboard.wickets}
+                            size="lg"
+                          />
+                          <OversDisplay overs={featuredMatch.scoreboard.overs} />
+                        </div>
+                        {featuredMatch.battingTeam && (
+                          <span className="rounded-full bg-[var(--kb-surface-elevated)] px-2.5 py-0.5 text-[var(--kb-text-xs)] font-semibold text-[var(--kb-text-secondary)]">
+                            {featuredMatch.battingTeam} batting
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <StatPill
+                          label="CRR"
+                          value={featuredMatch.scoreboard.runRate.toFixed(2)}
+                        />
+                        <StatPill
+                          label="Target"
+                          value={featuredMatch.scoreboard.target ?? "—"}
+                        />
+                        <StatPill
+                          label="Overs"
+                          value={`${featuredMatch.oversPerInnings}.0`}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="border-t border-[var(--kb-border)] pt-3 text-[var(--kb-text-sm)] text-[var(--kb-text-muted)]">
+                      Match centre is open and waiting for the first ball.
+                    </p>
+                  )}
+
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onNavigate({ name: "match", matchId: featuredMatch.id })}
+                    className="w-full justify-center"
+                  >
+                    Open Full Scorecard
+                    <ArrowRightIcon className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-start gap-3 py-4">
+                  <p className="text-[var(--kb-text-sm)] font-semibold text-[var(--kb-text-primary)]">
+                    Always-live match centre
+                  </p>
+                  <p className="text-[var(--kb-text-xs)] leading-relaxed text-[var(--kb-text-muted)]">
+                    Open the live scoreboard to track every delivery, batting card, and over
+                    prediction in real time.
+                  </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onNavigate({ name: "match", matchId: "demo" })}
+                  >
+                    Open Match Centre
+                    <ArrowRightIcon className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="system-status-heading" className="flex flex-col gap-4">
-        <SectionHeading
-          eyebrow="Backend Connection"
-          title="System Status"
-          description="Real-time health probe against the configured FastAPI backend."
+      {health.status === "error" && (
+        <ErrorState
+          title="Connection unavailable"
+          description="Live scores could not be reached right now. Please check your connection and try again."
+          onRetry={onRetryHealth}
+          retryLabel="Retry connection"
         />
-        <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-[var(--kb-text-xs)] font-medium uppercase tracking-wider text-[var(--kb-text-muted)]">
-              API Endpoint
-            </p>
-            <p className="mt-1 font-[var(--kb-font-mono)] text-[var(--kb-text-sm)] text-[var(--kb-text-secondary)] break-all">
-              {clientEnv.apiUrl}
-            </p>
-          </div>
-          <div className="shrink-0">
-            {health.status === "checking" && <LoadingIndicator size="sm" label="Checking API..." />}
-            {health.status === "ok" && (
-              <Badge variant="success" icon={<CheckCircleIcon className="h-3.5 w-3.5" />}>
-                API ok
-              </Badge>
-            )}
-            {health.status === "error" && (
-              <span className="sr-only">Backend unavailable</span>
-            )}
-          </div>
-        </Card>
-        {health.status === "error" && (
-          <ErrorState
-            title="Backend unavailable"
-            description={`Could not reach /api/health (${health.message}).`}
-            onRetry={onRetryHealth}
-            retryLabel="Retry health check"
-          />
-        )}
-      </section>
+      )}
 
-      <section aria-labelledby="primitives-heading" className="flex flex-col gap-4">
-        <SectionHeading
-          eyebrow="Component Foundation"
-          title="Cricket UI Primitives"
-          description="Structural typography and status primitives ready for Module 15 — placeholder dashes shown, no fabricated match data."
-        />
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <Card className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-2">
-              <LiveStatusIndicator label="Indicator" />
-              <MatchStatusBadge status="upcoming" />
+      <section aria-label="Highlights" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {FEATURES.map((feat) => (
+          <Card
+            key={feat.title}
+            variant="elevated"
+            className="flex flex-col gap-3 border-[var(--kb-border)] transition-colors duration-[var(--kb-transition-fast)] hover:border-[var(--kb-border-strong)]"
+          >
+            <div className={`inline-flex h-10 w-10 items-center justify-center rounded-[var(--kb-radius-sm)] ${feat.accent}`}>
+              {feat.icon === "signal" && <SignalIcon className="h-5 w-5" />}
+              {feat.icon === "trophy" && <TrophyIcon className="h-5 w-5" />}
+              {feat.icon === "check" && <CheckCircleIcon className="h-5 w-5" />}
             </div>
-            <div className="flex items-center gap-3">
-              <TeamAvatar code="TMA" tone="emerald" size="md" />
-              <div className="min-w-0">
-                <p className="text-[var(--kb-text-sm)] font-semibold text-[var(--kb-text-primary)] truncate">
-                  Team Slot A
-                </p>
-                <OversDisplay overs="--.-" />
-              </div>
-              <ScoreTypography runs="--" wickets="-" size="md" className="ml-auto" />
-            </div>
-          </Card>
-
-          <Card variant="elevated" className="flex flex-col justify-between gap-4">
-            <p className="text-[var(--kb-text-xs)] font-semibold uppercase tracking-wider text-[var(--kb-text-muted)]">
-              Status Variants
+            <h2 className="text-[var(--kb-text-h2)] font-semibold text-[var(--kb-text-primary)]">
+              {feat.title}
+            </h2>
+            <p className="text-[var(--kb-text-sm)] leading-relaxed text-[var(--kb-text-secondary)]">
+              {feat.description}
             </p>
-            <div className="flex flex-wrap gap-2">
-              <MatchStatusBadge status="live" />
-              <MatchStatusBadge status="upcoming" />
-              <MatchStatusBadge status="completed" />
-              <Badge variant="success">Approved</Badge>
-              <Badge variant="warning">Pending</Badge>
-              <Badge variant="error">Alert</Badge>
-            </div>
           </Card>
-
-          <Card className="flex flex-col justify-between gap-4 md:col-span-2 lg:col-span-1">
-            <p className="text-[var(--kb-text-xs)] font-semibold uppercase tracking-wider text-[var(--kb-text-muted)]">
-              Compact Metric Slots
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              <StatPill label="CRR" value="--.--" />
-              <StatPill label="RRR" value="--.--" />
-              <StatPill label="TGT" value="---" />
-            </div>
-          </Card>
-        </div>
+        ))}
       </section>
     </PageContainer>
   );

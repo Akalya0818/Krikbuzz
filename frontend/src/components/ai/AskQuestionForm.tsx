@@ -179,7 +179,7 @@ export function AskQuestionForm({ matchId, loading, onAsk }: AskQuestionFormProp
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="kb-tabular text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-          {question.length}/{MAX_ASK_LENGTH} · Grounded in live PostgreSQL data
+          {question.length}/{MAX_ASK_LENGTH} · Verified against live match data
         </span>
         <div className="flex items-center gap-2">
           {speech.supported && (

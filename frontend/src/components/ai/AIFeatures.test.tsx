@@ -192,7 +192,7 @@ describe("AI Live Commentary UI (M17)", () => {
     fireEvent.click(screen.getByRole("button", { name: /refresh commentary/i }));
     await waitFor(() => {
       expect(screen.getByText(/template only/i)).toBeInTheDocument();
-      expect(screen.getByText(/deterministic template commentary/i)).toBeInTheDocument();
+      expect(screen.getByText(/instant ball-by-ball commentary/i)).toBeInTheDocument();
     });
   });
 
@@ -283,7 +283,7 @@ describe("Ask the Match UI (M17)", () => {
     fireEvent.change(input, { target: { value: "Who is batting?" } });
     fireEvent.click(submitBtn);
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(/no answer was fabricated/i);
+      expect(screen.getByRole("alert")).toHaveTextContent(/temporarily unavailable/i);
     });
 
     fireEvent.change(input, { target: { value: "Again" } });

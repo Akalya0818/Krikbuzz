@@ -43,7 +43,7 @@ export function CommentaryTimeline({
         <EmptyState
           icon={<ClockIcon className="h-5 w-5" />}
           title="No commentary yet"
-          description="Commentary entries appear here once deliveries are processed by the backend."
+          description="Live commentary appears here as each ball is bowled."
         />
       </div>
     );

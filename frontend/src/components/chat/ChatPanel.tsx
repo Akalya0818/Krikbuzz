@@ -151,7 +151,7 @@ export function ChatPanel({ matchId, incomingMessages, onOpenAuth }: ChatPanelPr
             <Badge variant="completed">AI Moderated</Badge>
           </div>
           <p className="mt-1 text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            Live match conversation · fail-closed moderation protects the room.
+            Live fan conversation · Moderated for safe discussion.
           </p>
         </div>
         <IconButton

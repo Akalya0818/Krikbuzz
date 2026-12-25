@@ -481,7 +481,7 @@ export function MatchCentrePage({ matchId, onNavigate, onOpenAuth }: MatchCentre
         <SectionHeading
           eyebrow="Fan Engagement"
           title="Predictions, Leaderboard & Live Chat"
-          description="Predict upcoming overs, track backend-ranked standings, and chat with moderated fans."
+          description="Call the next over, climb the rankings, and react live with fans."
         />
 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

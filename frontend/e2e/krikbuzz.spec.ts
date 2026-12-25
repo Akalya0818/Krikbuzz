@@ -355,8 +355,8 @@ test.describe("Krikbuzz Live — Core E2E Journeys A–F (M19)", () => {
 
     // Journey A: Home & navigation
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(/live cricket/i);
-    await expect(page.getByText("API Online")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/every ball\. every prediction\. live\./i);
+    await expect(page.getByText("Live", { exact: true }).first()).toBeVisible();
 
     // Journey B: Auth modal signup + authenticated header + sign out + sign back in
     await page.getByRole("button", { name: /^sign in$/i }).click();
@@ -394,7 +394,7 @@ test.describe("Krikbuzz Live — Core E2E Journeys A–F (M19)", () => {
     await expect(page.getByRole("heading", { name: /ai live commentary/i })).toBeVisible();
     await page.getByLabel(/ask a question about this match/i).fill("What is the score?");
     await page.getByRole("button", { name: /^ask$/i }).click();
-    await expect(page.getByText(/no answer was fabricated/i)).toBeVisible();
+    await expect(page.getByText(/temporarily unavailable/i).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: /ai innings summary/i })).toBeVisible();
 
     // Navigate to Leaderboard page

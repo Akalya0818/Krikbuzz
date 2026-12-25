@@ -70,7 +70,7 @@ export function LeaderboardPage({ onNavigate }: LeaderboardPageProps) {
         <SectionHeading
           eyebrow="Fan Challenge"
           title="Leaderboard"
-          description="Live over-runs prediction standings ranked by the backend with sequential tie-breaking."
+          description="Top fans ranked by exact and adjacent over-run predictions."
         />
         <div className="flex flex-wrap items-center gap-2">
           {matches.length > 1 && (

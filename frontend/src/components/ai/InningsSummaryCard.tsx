@@ -40,8 +40,7 @@ export function InningsSummaryCard({ summary }: InningsSummaryCardProps) {
 
       {!isAi && (
         <p className="rounded-[var(--kb-radius-sm)] border border-[var(--kb-warning-border)] bg-[var(--kb-warning-bg)] px-3 py-2 text-[var(--kb-text-xs)] text-[var(--kb-warning)]">
-          Generated from verified backend match statistics (deterministic template fallback) — not
-          an LLM-written narrative.
+          Quick recap built directly from verified match statistics.
         </p>
       )}
 

@@ -174,10 +174,10 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
       <footer className="border-t border-[var(--kb-border)] bg-[var(--kb-bg-secondary)]">
         <PageContainer className="py-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            Krikbuzz Live — Real-time cricket match centre with grounded AI.
+            KrikBuzz Live — Live cricket, predictions &amp; grounded AI.
           </p>
           <p className="text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            India AI Open 2026 · Voice Ask the Match (Module 25)
+            Built for India AI Open 2026
           </p>
         </PageContainer>
       </footer>

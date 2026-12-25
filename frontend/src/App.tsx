@@ -67,14 +67,14 @@ function AppContent() {
   const statusChip =
     health.status === "ok" ? (
       <Badge variant="success" icon={<CheckCircleIcon className="h-3.5 w-3.5" />}>
-        API Online
+        Live
       </Badge>
     ) : health.status === "checking" ? (
       <Badge variant="warning" icon={<ClockIcon className="h-3.5 w-3.5" />}>
         Connecting
       </Badge>
     ) : (
-      <Badge variant="error">API Offline</Badge>
+      <Badge variant="error">Offline</Badge>
     );
 
   const authSlot = user ? (

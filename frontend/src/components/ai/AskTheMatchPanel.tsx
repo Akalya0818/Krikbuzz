@@ -54,7 +54,7 @@ export function AskTheMatchPanel({ matchId }: AskTheMatchPanelProps) {
             setError({
               kind: "unavailable",
               message:
-                "Ask the Match AI provider is temporarily unavailable. No answer was fabricated.",
+                "Ask the Match is temporarily unavailable right now. Please try again shortly.",
             });
           } else if (err.status === 422) {
             setError({ kind: "error", message: err.message || "Invalid question." });
@@ -96,11 +96,8 @@ export function AskTheMatchPanel({ matchId }: AskTheMatchPanelProps) {
             <Badge variant="upcoming">Grounded AI</Badge>
           </div>
           <p className="mt-1 text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            Every factual answer is verified against authoritative PostgreSQL data for match{" "}
-            <span className="kb-tabular font-medium text-[var(--kb-text-secondary)]">
-              {matchId}
-            </span>
-            .
+            Ask anything about scores, players, wickets, partnerships, or run rates — verified
+            against live match data.
           </p>
         </div>
       </div>

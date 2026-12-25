@@ -11,7 +11,7 @@ export interface LeaderboardHeaderProps {
 
 export function LeaderboardHeader({
   title = "Match Leaderboard",
-  subtitle = "Live standings computed by the backend (sequential tie-break).",
+  subtitle = "Live fan rankings updated after every settled over.",
   entryCount,
   loading = false,
   onRefresh,

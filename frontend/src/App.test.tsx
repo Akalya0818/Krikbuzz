@@ -12,22 +12,32 @@ describe("App shell and routing", () => {
     vi.restoreAllMocks();
   });
 
-  it("displays API ok when backend health succeeds", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: "ok" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
+  it("displays Live status when health succeeds and shows featured match spotlight", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/health")) {
+        return new Response(JSON.stringify({ status: "ok" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/matches")) {
+        return new Response(JSON.stringify({ matches: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("Not found", { status: 404 });
+    });
 
     render(<App />);
     expect(
-      screen.getByRole("heading", { level: 1, name: /live cricket, engineered for every ball/i }),
+      screen.getByRole("heading", { level: 1, name: /every ball\. every prediction\. live\./i }),
     ).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText("API ok")).toBeInTheDocument();
-      expect(screen.getByText("API Online")).toBeInTheDocument();
+      expect(screen.getByText("Live")).toBeInTheDocument();
+      expect(screen.getByText(/ball-by-ball live/i)).toBeInTheDocument();
     });
   });
 
@@ -40,6 +50,12 @@ describe("App shell and routing", () => {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ matches: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
       );
 
     render(<App />);
@@ -47,14 +63,15 @@ describe("App shell and routing", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toBeInTheDocument();
     });
-    expect(screen.getByText(/network down/i)).toBeInTheDocument();
+    expect(screen.getByText(/connection unavailable/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /retry health check/i }));
+    fireEvent.click(screen.getByRole("button", { name: /retry connection/i }));
 
     await waitFor(() => {
-      expect(screen.getByText("API ok")).toBeInTheDocument();
+      expect(screen.getByText("Live")).toBeInTheDocument();
     });
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const healthCalls = fetchSpy.mock.calls.filter(([u]) => String(u).endsWith("/api/health"));
+    expect(healthCalls).toHaveLength(2);
   });
 
   it("navigates between Home, Matches, and Leaderboard with aria-current", async () => {
@@ -77,7 +94,7 @@ describe("App shell and routing", () => {
 
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText("API Online")).toBeInTheDocument();
+      expect(screen.getByText("Live")).toBeInTheDocument();
     });
     const nav = screen.getByRole("navigation", { name: /primary navigation/i });
     const homeLink = nav.querySelector('a[href="/"]');
@@ -98,13 +115,20 @@ describe("App shell and routing", () => {
   });
 
   it("toggles mobile menu with aria-expanded and closes on Escape", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ status: "ok" }), { status: 200 }),
-    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/health")) {
+        return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+      }
+      if (url.endsWith("/api/matches")) {
+        return new Response(JSON.stringify({ matches: [] }), { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    });
 
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText("API Online")).toBeInTheDocument();
+      expect(screen.getByText("Live")).toBeInTheDocument();
     });
     const toggle = screen.getByRole("button", { name: /open navigation menu/i });
     expect(toggle).toHaveAttribute("aria-expanded", "false");

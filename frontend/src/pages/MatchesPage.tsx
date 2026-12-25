@@ -75,7 +75,7 @@ export function MatchesPage({ onNavigate }: MatchesPageProps) {
       <SectionHeading
         eyebrow="Live Centre"
         title="Matches"
-        description="Authoritative match listings streamed from FastAPI & PostgreSQL."
+        description="Follow live scores, ball-by-ball updates, and completed fixtures."
         action={
           <Button variant="secondary" size="sm" onClick={reload} disabled={loading || refreshing}>
             <RefreshIcon className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
@@ -130,7 +130,7 @@ export function MatchesPage({ onNavigate }: MatchesPageProps) {
         <EmptyState
           icon={<MatchesIcon className="h-6 w-6" />}
           title="No matches available"
-          description="The backend returned no active or historical matches yet."
+          description="No live or recent matches are available right now."
         />
       )}
 

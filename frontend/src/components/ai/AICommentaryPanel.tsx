@@ -124,8 +124,8 @@ export function AICommentaryPanel({ matchId, incomingEvents }: AICommentaryPanel
 
       {isTemplateOnly && (
         <p className="rounded-[var(--kb-radius-sm)] border border-[var(--kb-warning-border)] bg-[var(--kb-warning-bg)] px-3 py-2 text-[var(--kb-text-xs)] text-[var(--kb-warning)]">
-          Showing deterministic template commentary from the backend. AI-upgraded lines appear
-          automatically when the backend commentary worker is active.
+          Showing instant ball-by-ball commentary. Enhanced AI commentary activates automatically
+          when enabled.
         </p>
       )}
 

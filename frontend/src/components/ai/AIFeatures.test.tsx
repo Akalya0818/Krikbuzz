@@ -191,8 +191,8 @@ describe("AI Live Commentary UI (M17)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /refresh commentary/i }));
     await waitFor(() => {
-      expect(screen.getByText(/template only/i)).toBeInTheDocument();
-      expect(screen.getByText(/instant ball-by-ball commentary/i)).toBeInTheDocument();
+      expect(screen.getByText("Instant")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /enhance/i })).toBeInTheDocument();
     });
   });
 

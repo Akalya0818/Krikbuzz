@@ -25,14 +25,26 @@ export function LiveScoreboard({ innings, oversPerInnings, isLiveView }: LiveSco
         : null;
 
   const isAllOut = innings.wickets >= 10;
+  const progressPct = isChase && innings.target
+    ? Math.min(100, Math.max(0, Math.round((innings.totalRuns / innings.target) * 100)))
+    : Math.min(100, Math.max(0, Math.round((innings.legalDeliveries / Math.max(1, totalBalls)) * 100)));
 
   return (
     <Card
       variant="elevated"
       aria-label={`${innings.battingTeam.name} scoreboard`}
-      className="flex flex-col gap-5 p-5 sm:p-6 lg:p-7"
+      className="relative overflow-hidden flex flex-col gap-5 p-5 sm:p-6 lg:p-7"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[var(--kb-accent-primary)] via-[var(--kb-accent-secondary)] to-[var(--kb-accent-primary)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[var(--kb-accent-primary)]/10 blur-3xl"
+      />
+
+      <div className="relative flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <TeamAvatar
             code={innings.battingTeam.shortCode}
@@ -57,7 +69,7 @@ export function LiveScoreboard({ innings, oversPerInnings, isLiveView }: LiveSco
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-wrap items-baseline gap-4">
           <ScoreTypography runs={innings.totalRuns} wickets={innings.wickets} size="lg" />
           <OversDisplay overs={innings.overs} className="text-base" />
@@ -74,23 +86,40 @@ export function LiveScoreboard({ innings, oversPerInnings, isLiveView }: LiveSco
         </div>
       </div>
 
+      <div className="relative flex flex-col gap-2">
+        <div className="flex items-center justify-between text-[0.6875rem] font-medium text-[var(--kb-text-muted)]">
+          <span>{isChase ? "Chase Progress" : "Innings Progress"}</span>
+          <span className="kb-tabular">{progressPct}%</span>
+        </div>
+        <div
+          role="progressbar"
+          aria-valuenow={progressPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={isChase ? "Chase progress" : "Innings progress"}
+          className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--kb-border)]"
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[var(--kb-accent-primary)] to-[var(--kb-accent-secondary)] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+
       {isChase && innings.status === "in_progress" && runsNeeded !== null && ballsLeft !== null && (
-        <p className="rounded-[var(--kb-radius-sm)] border border-[var(--kb-border)] bg-[var(--kb-bg-secondary)] px-3.5 py-2 text-[var(--kb-text-sm)] text-[var(--kb-text-secondary)]">
+        <p className="relative rounded-[var(--kb-radius-sm)] border border-[var(--kb-accent-primary)]/25 bg-[var(--kb-accent-primary-muted)] px-3.5 py-2 text-[var(--kb-text-sm)] text-[var(--kb-text-primary)]">
           {runsNeeded === 0 ? (
             <span className="font-semibold text-[var(--kb-accent-primary)]">
               Target reached!
             </span>
           ) : (
             <>
-              <span className="font-semibold text-[var(--kb-text-primary)]">
-                {innings.battingTeam.name}
-              </span>{" "}
-              need{" "}
-              <span className="kb-tabular font-[var(--kb-font-mono)] font-semibold text-[var(--kb-accent-primary)]">
+              <span className="font-semibold">{innings.battingTeam.name}</span> need{" "}
+              <span className="kb-tabular font-[var(--kb-font-mono)] font-bold text-[var(--kb-accent-primary)]">
                 {runsNeeded}
               </span>{" "}
               {runsNeeded === 1 ? "run" : "runs"} from{" "}
-              <span className="kb-tabular font-[var(--kb-font-mono)] font-semibold text-[var(--kb-text-primary)]">
+              <span className="kb-tabular font-[var(--kb-font-mono)] font-bold">
                 {ballsLeft}
               </span>{" "}
               {ballsLeft === 1 ? "ball" : "balls"}.

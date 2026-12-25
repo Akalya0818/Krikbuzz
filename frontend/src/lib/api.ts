@@ -279,6 +279,28 @@ export async function fetchMatchCommentary(
   return data;
 }
 
+export interface CommentaryEnhanceResponse {
+  matchId: string;
+  upgraded: number;
+  rejected: number;
+  commentary: CommentaryListResponse["commentary"];
+}
+
+export async function enhanceMatchCommentary(
+  matchId: string,
+  signal?: AbortSignal,
+): Promise<CommentaryEnhanceResponse> {
+  const encoded = encodeURIComponent(matchId);
+  const data = await fetchJson<CommentaryEnhanceResponse>(
+    `/api/matches/${encoded}/commentary/enhance`,
+    { method: "POST", signal },
+  );
+  if (!data || !Array.isArray(data.commentary)) {
+    throw new ApiError(502, "Malformed commentary enhancement response.");
+  }
+  return data;
+}
+
 export async function askMatchQuestion(
   matchId: string,
   question: string,

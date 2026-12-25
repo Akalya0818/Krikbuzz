@@ -1,7 +1,8 @@
-/* Krikbuzz Live — Centralized Design Tokens (Dark-First Night Stadium Palette) */
+/* Krikbuzz Live — Centralized Design Tokens (Night Stadium Dark + Daylight Light Modes) */
 
-:root {
-  /* Color System */
+:root,
+html.dark {
+  /* Color System — Night Stadium (Default) */
   --kb-bg-primary: #070d19;
   --kb-bg-secondary: #0c1526;
   --kb-surface: #111d33;
@@ -23,6 +24,9 @@
   --kb-border: #20314f;
   --kb-border-strong: #324a73;
 
+  --kb-live: #ef4444;
+  --kb-live-bg: rgba(239, 68, 68, 0.14);
+
   --kb-success: #22c55e;
   --kb-success-bg: rgba(34, 197, 94, 0.14);
   --kb-success-border: rgba(34, 197, 94, 0.35);
@@ -34,6 +38,56 @@
   --kb-error: #f87171;
   --kb-error-bg: rgba(248, 113, 113, 0.14);
   --kb-error-border: rgba(248, 113, 113, 0.35);
+
+  --kb-shadow-sm: 0 1px 2px rgba(2, 6, 15, 0.45);
+  --kb-shadow-md: 0 8px 24px rgba(2, 6, 15, 0.4);
+  color-scheme: dark;
+}
+
+html.light {
+  /* Color System — Daylight Broadcast (Light Mode) */
+  --kb-bg-primary: #f2f5fa;
+  --kb-bg-secondary: #ffffff;
+  --kb-surface: #ffffff;
+  --kb-surface-elevated: #f8fafd;
+  --kb-surface-interactive: #edf2f8;
+
+  --kb-accent-primary: #059669;
+  --kb-accent-primary-hover: #047857;
+  --kb-accent-primary-fg: #ffffff;
+  --kb-accent-primary-muted: rgba(5, 150, 105, 0.11);
+
+  --kb-accent-secondary: #0284c7;
+  --kb-accent-secondary-muted: rgba(2, 132, 199, 0.11);
+
+  --kb-text-primary: #0f172a;
+  --kb-text-secondary: #334155;
+  --kb-text-muted: #5c6f89;
+
+  --kb-border: #dbe3ef;
+  --kb-border-strong: #bfcce0;
+
+  --kb-live: #dc2626;
+  --kb-live-bg: rgba(220, 38, 38, 0.1);
+
+  --kb-success: #047857;
+  --kb-success-bg: rgba(5, 150, 105, 0.1);
+  --kb-success-border: rgba(5, 150, 105, 0.32);
+
+  --kb-warning: #b45309;
+  --kb-warning-bg: rgba(217, 119, 6, 0.1);
+  --kb-warning-border: rgba(217, 119, 6, 0.32);
+
+  --kb-error: #dc2626;
+  --kb-error-bg: rgba(220, 38, 38, 0.09);
+  --kb-error-border: rgba(220, 38, 38, 0.3);
+
+  --kb-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --kb-shadow-md: 0 10px 28px rgba(15, 23, 42, 0.08);
+  color-scheme: light;
+}
+
+:root {
 
   /* Typography */
   --kb-font-display: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
@@ -66,8 +120,6 @@
   --kb-radius-pill: 9999px;
 
   /* Elevation (restrained) */
-  --kb-shadow-sm: 0 1px 2px rgba(2, 6, 15, 0.45);
-  --kb-shadow-md: 0 8px 24px rgba(2, 6, 15, 0.4);
   --kb-shadow-focus: 0 0 0 2px var(--kb-bg-primary), 0 0 0 4px var(--kb-accent-secondary);
 
   /* Motion */
@@ -84,7 +136,6 @@
     font-family: var(--kb-font-sans);
     background-color: var(--kb-bg-primary);
     color: var(--kb-text-primary);
-    color-scheme: dark;
     overflow-x: hidden;
   }
 

@@ -391,7 +391,7 @@ test.describe("Krikbuzz Live — Core E2E Journeys A–F (M19)", () => {
     await expect(page.getByText(/temporarily unavailable/i)).toBeVisible();
 
     // Journey F: AI Commentary, Ask the Match 503 honest error, and Innings Summary
-    await expect(page.getByRole("heading", { name: /ai live commentary/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^live commentary$/i })).toBeVisible();
     await page.getByLabel(/ask a question about this match/i).fill("What is the score?");
     await page.getByRole("button", { name: /^ask$/i }).click();
     await expect(page.getByText(/temporarily unavailable/i).first()).toBeVisible();

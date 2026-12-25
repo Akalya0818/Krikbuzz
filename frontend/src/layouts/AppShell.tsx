@@ -4,9 +4,10 @@ import { BrandMark } from "../components/navigation/BrandMark";
 import { NavItem } from "../components/navigation/NavItem";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
-import { AlertIcon, CloseIcon, HomeIcon, MatchesIcon, MenuIcon, TrophyIcon } from "../components/ui/Icons";
+import { AlertIcon, CloseIcon, HomeIcon, MatchesIcon, MenuIcon, MoonIcon, SunIcon, TrophyIcon } from "../components/ui/Icons";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { usePwa } from "../hooks/usePwa";
+import { useTheme } from "../hooks/useTheme";
 import type { AppRoute } from "../lib/router";
 
 export interface AppShellProps {
@@ -35,6 +36,7 @@ function isNavActive(current: AppRoute, item: AppRoute): boolean {
 export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isOnline = useOnlineStatus();
+  const { isDark, toggleTheme } = useTheme();
   const { updateAvailable, canInstall, applyUpdate, dismissUpdate, promptInstall } = usePwa();
 
   useEffect(() => {
@@ -89,6 +91,13 @@ export function AppShell({ route, onNavigate, statusSlot, authSlot, children }: 
                 </Button>
               )}
               {statusSlot && <div className="hidden sm:flex items-center">{statusSlot}</div>}
+              <IconButton
+                label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+                onClick={toggleTheme}
+                title={isDark ? "Light mode" : "Dark mode"}
+              >
+                {isDark ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
+              </IconButton>
               {authSlot && <div className="hidden sm:flex items-center">{authSlot}</div>}
               <div className="lg:hidden">
                 <IconButton

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ApiError, fetchMatchCommentary } from "../../lib/api";
+import { ApiError, enhanceMatchCommentary, fetchMatchCommentary } from "../../lib/api";
 import type { CommentaryEntry, CommentaryWsEvent } from "../../types/ai";
 import { Badge } from "../ui/Badge";
+import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { IconButton } from "../ui/IconButton";
-import { RefreshIcon, SignalIcon } from "../ui/Icons";
+import { RefreshIcon, SignalIcon, SparklesIcon } from "../ui/Icons";
 import { CommentaryTimeline } from "./CommentaryTimeline";
 
 export interface AICommentaryPanelProps {
@@ -39,6 +40,10 @@ function mergeCommentary(
 export function AICommentaryPanel({ matchId, incomingEvents }: AICommentaryPanelProps) {
   const [entries, setEntries] = useState<CommentaryEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [enhancing, setEnhancing] = useState(false);
+  const [enhanceNotice, setEnhanceNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const loadCommentary = useCallback(
@@ -62,6 +67,7 @@ export function AICommentaryPanel({ matchId, incomingEvents }: AICommentaryPanel
 
   useEffect(() => {
     setEntries([]);
+    setEnhanceNotice(null);
     const controller = new AbortController();
     void loadCommentary(controller.signal);
     return () => controller.abort();
@@ -91,41 +97,88 @@ export function AICommentaryPanel({ matchId, incomingEvents }: AICommentaryPanel
     return { ai, template };
   }, [entries]);
 
-  const isTemplateOnly = entries.length > 0 && counts.ai === 0;
+  const handleEnhance = useCallback(async () => {
+    if (enhancing || counts.template === 0) return;
+    setEnhancing(true);
+    setEnhanceNotice(null);
+    try {
+      const res = await enhanceMatchCommentary(matchId);
+      setEntries((prev) => mergeCommentary(prev, res.commentary));
+      if (res.upgraded > 0) {
+        setEnhanceNotice({
+          kind: "ok",
+          text: `Upgraded ${res.upgraded} recent ${res.upgraded === 1 ? "ball" : "balls"} with AI commentary.`,
+        });
+      } else {
+        setEnhanceNotice({
+          kind: "ok",
+          text: "Recent deliveries are already enhanced or kept as instant lines.",
+        });
+      }
+    } catch (err) {
+      setEnhanceNotice({
+        kind: "error",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "Could not enhance commentary right now.",
+      });
+    } finally {
+      setEnhancing(false);
+    }
+  }, [enhancing, counts.template, matchId]);
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <SignalIcon className="h-5 w-5 text-[var(--kb-accent-secondary)] shrink-0" />
             <h3 className="text-[var(--kb-text-h2)] font-semibold text-[var(--kb-text-primary)] truncate">
-              AI Live Commentary
+              Live Commentary
             </h3>
             {counts.ai > 0 ? (
               <Badge variant="upcoming">{counts.ai} AI</Badge>
-            ) : isTemplateOnly ? (
-              <Badge variant="warning">Template Only</Badge>
+            ) : entries.length > 0 ? (
+              <Badge variant="completed">Instant</Badge>
             ) : null}
           </div>
           <p className="mt-1 text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            Grounded ball-by-ball lines ordered chronologically by ball sequence.
+            Ball-by-ball updates in chronological order. Tap Enhance for on-demand AI lines.
           </p>
         </div>
-        <IconButton
-          label="Refresh commentary"
-          onClick={() => void loadCommentary()}
-          disabled={loading}
-          className="shrink-0"
-        >
-          <RefreshIcon className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-        </IconButton>
+        <div className="flex items-center gap-2 shrink-0">
+          {counts.template > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={enhancing}
+              onClick={() => void handleEnhance()}
+            >
+              <SparklesIcon className="h-3.5 w-3.5" />
+              Enhance
+            </Button>
+          )}
+          <IconButton
+            label="Refresh commentary"
+            onClick={() => void loadCommentary()}
+            disabled={loading}
+          >
+            <RefreshIcon className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+          </IconButton>
+        </div>
       </div>
 
-      {isTemplateOnly && (
-        <p className="rounded-[var(--kb-radius-sm)] border border-[var(--kb-warning-border)] bg-[var(--kb-warning-bg)] px-3 py-2 text-[var(--kb-text-xs)] text-[var(--kb-warning)]">
-          Showing instant ball-by-ball commentary. Enhanced AI commentary activates automatically
-          when enabled.
+      {enhanceNotice && (
+        <p
+          role={enhanceNotice.kind === "error" ? "alert" : "status"}
+          className={
+            enhanceNotice.kind === "ok"
+              ? "rounded-[var(--kb-radius-sm)] border border-[var(--kb-success-border)] bg-[var(--kb-success-bg)] px-3 py-2 text-[var(--kb-text-xs)] text-[var(--kb-success)]"
+              : "rounded-[var(--kb-radius-sm)] border border-[var(--kb-error-border)] bg-[var(--kb-error-bg)] px-3 py-2 text-[var(--kb-text-xs)] text-[var(--kb-error)]"
+          }
+        >
+          {enhanceNotice.text}
         </p>
       )}
 

@@ -15,3 +15,10 @@ class CommentaryEntry(BaseModel):
 class CommentaryListResponse(BaseModel):
     matchId: str
     commentary: list[CommentaryEntry]
+
+
+class CommentaryEnhanceResponse(BaseModel):
+    matchId: str
+    upgraded: int
+    rejected: int
+    commentary: list[CommentaryEntry]

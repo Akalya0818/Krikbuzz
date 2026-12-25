@@ -42,6 +42,140 @@ class CommentaryMatchNotFoundError(LookupError):
     """Raised when the requested match does not exist."""
 
 
+class CommentaryUnavailableError(RuntimeError):
+    """Raised when manual AI commentary enhancement fails or times out."""
+
+
+def enhance_recent_commentary(
+    db: Session,
+    *,
+    match_id: str,
+    provider: LLMProvider,
+    max_balls: int = 3,
+    timeout_seconds: float | None = None,
+    max_retries: int | None = 0,
+) -> tuple[int, int, CommentaryListResponse]:
+    """Manually upgrade up to `max_balls` recent template lines using grounded LLM output.
+
+    Zero continuous background usage; holds no DB locks during the external LLM call;
+    never downgrades existing `ai` rows back to `template`.
+    """
+    match = db.execute(select(Match.id).where(Match.id == match_id)).scalar_one_or_none()
+    if match is None:
+        raise CommentaryMatchNotFoundError(f"Match '{match_id}' not found.")
+
+    safe_limit = max(1, min(6, max_balls))
+    candidate_seqs = (
+        db.execute(
+            select(AICommentary.seq)
+            .where(AICommentary.match_id == match_id, AICommentary.source == "template")
+            .order_by(AICommentary.seq.desc())
+            .limit(safe_limit)
+        )
+        .scalars()
+        .all()
+    )
+    seqs = sorted(int(s) for s in candidate_seqs)
+    if not seqs:
+        return 0, 0, get_match_commentary(db, match_id=match_id, limit=50)
+
+    packets, squad_names = _fetch_ball_contexts(db, match_id, seqs)
+    # Release DB read transaction BEFORE the external LLM call.
+    db.commit()
+    if not packets:
+        return 0, 0, get_match_commentary(db, match_id=match_id, limit=50)
+
+    try:
+        result = provider.generate_structured(
+            system_prompt=COMMENTARY_SYSTEM_PROMPT,
+            user_prompt=serialize_batch_prompt(packets),
+            schema=CommentaryBatchOutput,
+            timeout_seconds=timeout_seconds,
+            max_retries=max_retries,
+        )
+    except LLMError as exc:
+        logger.warning(
+            "Manual AI commentary enhancement failed (match_id=%s, provider=%s, err=%s)",
+            match_id,
+            provider.name,
+            exc.__class__.__name__,
+        )
+        raise CommentaryUnavailableError(
+            "AI commentary enhancement is temporarily unavailable. Instant commentary stays active."
+        ) from exc
+
+    by_seq = {line.seq: line.text.strip() for line in result.parsed.lines}
+    upgraded = 0
+    rejected = 0
+    now_utc = datetime.now(UTC)
+
+    for ctx in packets:
+        ai_text = by_seq.get(ctx.seq)
+        if not ai_text:
+            rejected += 1
+            continue
+        ok, reason = validate_commentary_grounding(ai_text, ctx, squad_names=squad_names)
+        if not ok:
+            rejected += 1
+            logger.warning(
+                "Rejected ungrounded manual AI commentary (match_id=%s, seq=%d, reason=%s)",
+                match_id,
+                ctx.seq,
+                reason,
+            )
+            continue
+
+        row = db.execute(
+            select(AICommentary)
+            .where(AICommentary.match_id == match_id, AICommentary.seq == ctx.seq)
+            .with_for_update()
+        ).scalar_one_or_none()
+        if row is None or row.source == "ai":
+            continue
+
+        row.text = ai_text
+        row.source = "ai"
+        row.model = result.model[:80]
+        row.updated_at = now_utc
+
+        outbox_payload = {
+            "type": "commentary",
+            "v": 1,
+            "matchId": match_id,
+            "seq": ctx.seq,
+            "source": "ai",
+            "model": result.model[:80],
+            "text": ai_text,
+            "createdAt": to_utc_iso(now_utc),
+        }
+        db.execute(
+            pg_insert(WSOutbox)
+            .values(
+                match_id=match_id,
+                idempotency_key=f"commentary:{match_id}:{ctx.seq}",
+                seq=ctx.seq,
+                event_type="commentary",
+                payload=outbox_payload,
+            )
+            .on_conflict_do_nothing(index_elements=["idempotency_key"])
+        )
+        upgraded += 1
+
+    db.commit()
+    logger.info(
+        "Manual AI commentary enhanced (match_id=%s, upgraded=%d, rejected=%d, "
+        "provider=%s, model=%s, latency_ms=%.2f, total_tokens=%s)",
+        match_id,
+        upgraded,
+        rejected,
+        result.provider,
+        result.model,
+        result.usage.latency_ms,
+        result.usage.total_tokens,
+    )
+    return upgraded, rejected, get_match_commentary(db, match_id=match_id, limit=50)
+
+
 def _fetch_ball_contexts(
     db: Session,
     match_id: str,

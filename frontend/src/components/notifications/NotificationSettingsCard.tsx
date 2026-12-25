@@ -15,7 +15,7 @@ import { useAuth } from "../../lib/auth";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { AlertIcon, CheckCircleIcon, SignalIcon } from "../ui/Icons";
+import { AlertIcon, BellIcon, CheckCircleIcon } from "../ui/Icons";
 
 export interface NotificationSettingsCardProps {
   matchId: string;
@@ -174,31 +174,64 @@ export function NotificationSettingsCard({ matchId, onOpenAuth }: NotificationSe
   );
 
   const isMatchMuted = prefs.mutedMatches.includes(matchId);
+  const serverPushEnabled = config?.enabled === true;
 
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <SignalIcon className="h-5 w-5 text-[var(--kb-accent-primary)] shrink-0" />
+            <BellIcon className="h-5 w-5 text-[var(--kb-accent-primary)] shrink-0" />
             <h3 className="text-[var(--kb-text-h2)] font-semibold text-[var(--kb-text-primary)]">
-              Match Alerts (Web Push)
+              Match Alerts
             </h3>
-            <Badge variant={subs.length > 0 ? "success" : "completed"}>
-              {subs.length > 0 ? "Subscribed" : "Off"}
-            </Badge>
+            {serverPushEnabled ? (
+              <Badge variant={subs.length > 0 ? "success" : "completed"}>
+                {subs.length > 0 ? "On" : "Off"}
+              </Badge>
+            ) : (
+              <Badge variant="upcoming">Coming Soon</Badge>
+            )}
           </div>
           <p className="mt-1 text-[var(--kb-text-xs)] text-[var(--kb-text-muted)]">
-            Opt-in alerts for wickets, innings breaks, and match finishes. Permission is never
-            requested automatically.
+            {serverPushEnabled
+              ? "Get instant alerts for wickets, innings breaks, and match finishes."
+              : "Live wicket, innings break, and match finish alerts are coming soon."}
           </p>
         </div>
       </div>
 
-      {!user ? (
+      {!serverPushEnabled ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--kb-radius-sm)] border border-[var(--kb-border)] bg-[var(--kb-bg-secondary)] px-3.5 py-3 text-[var(--kb-text-xs)] text-[var(--kb-text-secondary)]">
+            <span>
+              Notifications coming soon. You will be able to opt in to match alerts right here.
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-[var(--kb-text-xs)]">
+            {(
+              [
+                "All Alerts",
+                "Wickets",
+                "Innings End",
+                "Match End",
+              ] as const
+            ).map((label) => (
+              <div
+                key={label}
+                aria-disabled="true"
+                className="flex items-center gap-2 rounded-[var(--kb-radius-sm)] border border-[var(--kb-border)] bg-[var(--kb-bg-secondary)]/60 px-3 py-2 text-[var(--kb-text-muted)] opacity-75"
+              >
+                <span className="h-2 w-2 rounded-full bg-[var(--kb-border-strong)]" aria-hidden="true" />
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : !user ? (
         <div className="flex flex-col items-start justify-between gap-3 rounded-[var(--kb-radius-sm)] border border-[var(--kb-border)] bg-[var(--kb-bg-secondary)] p-3.5 sm:flex-row sm:items-center">
           <p className="text-[var(--kb-text-xs)] text-[var(--kb-text-secondary)]">
-            Sign in to configure opt-in match alert preferences.
+            Sign in to turn on match alerts for this match.
           </p>
           <Button variant="secondary" size="sm" onClick={onOpenAuth} className="whitespace-nowrap shrink-0">
             Sign in for alerts
@@ -208,9 +241,13 @@ export function NotificationSettingsCard({ matchId, onOpenAuth }: NotificationSe
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--kb-radius-sm)] border border-[var(--kb-border)] bg-[var(--kb-bg-secondary)] px-3.5 py-2.5 text-[var(--kb-text-xs)]">
             <span className="text-[var(--kb-text-secondary)]">
-              Browser permission:{" "}
-              <strong className="font-semibold text-[var(--kb-text-primary)]">{permission}</strong>
-              {config && !config.enabled && " · Server push disabled"}
+              {permission === "denied"
+                ? "Notifications are blocked in your browser settings."
+                : permission === "unsupported"
+                  ? "This browser does not support push alerts."
+                  : subs.length > 0
+                    ? "Alerts are active on this device."
+                    : "Choose which match moments notify you."}
             </span>
             <div className="flex items-center gap-2">
               {subs.length > 0 ? (

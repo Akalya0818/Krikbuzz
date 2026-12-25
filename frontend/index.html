@@ -12,6 +12,16 @@
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>Krikbuzz Live — Real-Time Cricket Match Centre</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("krikbuzz_theme");
+          var mode = t === "light" || t === "dark" ? t : "dark";
+          document.documentElement.classList.remove("dark", "light");
+          document.documentElement.classList.add(mode);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

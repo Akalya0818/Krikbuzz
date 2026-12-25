@@ -497,3 +497,20 @@ class TestAICommentaryLivePostgres:
                 )
                 == 1
             )
+
+
+def test_commentary_enhance_rate_limit_unit() -> None:
+    from app.api.commentary import (
+        _ENHANCE_LIMIT,
+        _check_enhance_rate_limit,
+        reset_commentary_rate_limit,
+    )
+
+    reset_commentary_rate_limit()
+    for i in range(_ENHANCE_LIMIT):
+        assert _check_enhance_rate_limit("ip-demo", 100.0 + i) is None
+    retry = _check_enhance_rate_limit("ip-demo", 110.0)
+    assert retry is not None and retry >= 1
+    assert _check_enhance_rate_limit("ip-other", 110.0) is None
+    assert _check_enhance_rate_limit("ip-demo", 161.0) is None
+    reset_commentary_rate_limit()

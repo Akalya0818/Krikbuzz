@@ -14,11 +14,34 @@ describe("Match Alerts / Web Push UI (M24)", () => {
     window.localStorage.clear();
   });
 
-  it("shows sign-in CTA for anonymous users and never requests permission on mount", async () => {
+  it("shows honest Coming Soon state with no Enable button when server push is disabled", async () => {
     const reqPerm = vi.fn(async () => "granted" as NotificationPermission);
     vi.stubGlobal("Notification", { permission: "default", requestPermission: reqPerm });
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ enabled: false, vapidPublicKey: null }), { status: 200 }),
+    );
+
+    render(
+      <AuthProvider>
+        <NotificationSettingsCard matchId="demo" onOpenAuth={vi.fn()} />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Coming Soon")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/notifications coming soon/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /enable match alerts/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/server push disabled/i)).not.toBeInTheDocument();
+    expect(reqPerm).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows sign-in CTA for anonymous users when server push is enabled and never requests permission on mount", async () => {
+    const reqPerm = vi.fn(async () => "granted" as NotificationPermission);
+    vi.stubGlobal("Notification", { permission: "default", requestPermission: reqPerm });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ enabled: true, vapidPublicKey: "BPUB" }), { status: 200 }),
     );
 
     const onOpenAuth = vi.fn();
@@ -28,6 +51,9 @@ describe("Match Alerts / Web Push UI (M24)", () => {
       </AuthProvider>,
     );
 
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /sign in for alerts/i })).toBeInTheDocument();
+    });
     expect(reqPerm).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /sign in for alerts/i }));
     expect(onOpenAuth).toHaveBeenCalledTimes(1);

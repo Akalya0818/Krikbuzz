@@ -1,0 +1,63 @@
+# KrikBuzz Live — Render Free Blueprint (Stage 1: Configuration Only)
+# Single-instance FastAPI + native WebSocket backend using existing backend/Dockerfile.
+# IMPORTANT:
+#   - Supply Neon DIRECT (non-pooler) PostgreSQL URL for DATABASE_URL (session advisory locks).
+#   - Set CORS_ORIGINS and WS_ALLOWED_ORIGINS to your exact https://<app>.vercel.app origin.
+#   - Keep REDIS_ENABLED=false (single instance; avoids Upstash free-tier quota exhaustion).
+#   - Keep COMMENTARY_WORKER_ENABLED=false (prevents continuous background Gemini API usage).
+#   - Run `alembic upgrade head` once against Neon before starting production traffic.
+
+services:
+  - type: web
+    name: krikbuzz-live-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_CHECK_ON_STARTUP
+        value: "true"
+      - key: DB_POOL_SIZE
+        value: "4"
+      - key: DB_MAX_OVERFLOW
+        value: "4"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: WS_ALLOWED_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: SIMULATOR_INTERVAL_SECONDS
+        value: "2.9"
+      - key: OUTBOX_ENABLED
+        value: "true"
+      - key: OUTBOX_MATCH_ID
+        value: demo
+      - key: REDIS_ENABLED
+        value: "false"
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: COMMENTARY_WORKER_ENABLED
+        value: "false"
+      - key: PUSH_ENABLED
+        value: "false"
+      - key: METRICS_ENABLED
+        value: "true"
+      - key: SECURITY_HEADERS_ENABLED
+        value: "true"
